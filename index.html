@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bento Maker — your work, laid out as a bento grid</title>
+<meta name="description" content="Drop your pictures and videos and Bento Maker lays them out as a designed bento grid. Resize, add text, add motion, and download a sharp post, a GIF or a video. Nothing leaves your browser.">
+<meta name="theme-color" content="#0E0F10">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bento Maker">
+<meta property="og:title" content="Bento Maker — your work, laid out">
+<meta property="og:description" content="Drop pictures and videos, get a designed bento grid, download a sharp post, GIF or video. Nothing is uploaded.">
+<meta property="og:image" content="/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A bento grid of colourful work tiles next to the words Bento Maker">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bento Maker — your work, laid out">
+<meta name="twitter:description" content="Drop pictures and videos, get a designed bento grid, download a sharp post, GIF or video. Nothing is uploaded.">
+<meta name="twitter:image" content="/og.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Space+Grotesk:wght@400;500;600;700&family=Bricolage+Grotesque:wght@400;500;600;700&family=Syne:wght@400;500;600;700&family=Fraunces:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=DM+Serif+Display:ital@0;1&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/app.css">
+<script>
+  try { var t = localStorage.getItem('bento:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="wordmark">Bento Maker</span>
+      <span class="sep" aria-hidden="true"></span>
+      <input class="proj-name" id="projName" type="text" maxlength="40" placeholder="Untitled board" aria-label="Board name" autocomplete="off" spellcheck="false">
+      <span class="save-state" id="saveState" aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="txt">Saved in this browser</span></span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="undoBtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><i data-icon="undo"></i></button>
+      <button class="icon-btn desk-only" id="redoBtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><i data-icon="redo"></i></button>
+      <button class="icon-btn outlined" id="themeBtn" type="button" aria-label="Switch to light mode"><i data-icon="moon"></i></button>
+      <button class="btn btn-secondary desk-only" id="shuffleBtn" type="button" title="Shuffle (S)"><i data-icon="shuffle" class="spin-icon"></i><span>Shuffle</span></button>
+      <button class="btn btn-primary" id="downloadBtn" type="button"><i data-icon="download" data-stroke="2"></i><span>Download</span></button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <nav class="rail" aria-label="Tools">
+      <button type="button" class="rail-btn" data-tool="pictures" title="Pictures"><i data-icon="image" data-size="20"></i><span>Pictures</span></button>
+      <button type="button" class="rail-btn" data-tool="layout" title="Layout"><i data-icon="layout" data-size="20"></i><span>Layout</span></button>
+      <button type="button" class="rail-btn" data-tool="text" title="Text"><i data-icon="type" data-size="20"></i><span>Text</span></button>
+      <button type="button" class="rail-btn" data-tool="background" title="Background"><i data-icon="palette" data-size="20"></i><span>Background</span></button>
+      <button type="button" class="rail-btn" data-tool="motion" title="Motion"><i data-icon="sparkles" data-size="20"></i><span>Motion</span></button>
+    </nav>
+
+    <aside class="pane pane-left" id="paneLeft" aria-label="Tool"></aside>
+
+    <main class="stage" id="stage">
+      <div class="board-area" id="boardArea">
+        <div class="board-wrap" id="boardWrap">
+          <div class="board" id="board" aria-label="Your bento board">
+            <canvas class="board-bg" id="boardBg" aria-hidden="true"></canvas>
+          </div>
+          <div class="empty" id="empty" hidden>
+            <div class="empty-inner">
+              <span class="empty-icon" aria-hidden="true"><i data-icon="imagePlus" data-size="28"></i></span>
+              <h1>Drop your pictures</h1>
+              <p>Pictures or videos. Bento Maker lays them out as a grid by itself. They stay on this device.</p>
+              <div class="empty-actions">
+                <button class="btn btn-primary" type="button" id="emptyChoose"><i data-icon="upload" data-stroke="2"></i><span>Choose files</span></button>
+                <button class="btn btn-secondary" type="button" id="emptySample"><span>Try the samples</span></button>
+              </div>
+              <button class="link-btn" type="button" id="emptyText">or start with text</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="stage-meta">
+        <span class="size-label mono" id="sizeLabel">4:5 · 1080 × 1350</span>
+        <button class="btn btn-secondary phone-only" id="shuffleBtn2" type="button"><i data-icon="shuffle" class="spin-icon"></i><span>Shuffle</span></button>
+        <span class="hint desk-only" id="stageHint">Click a box to edit it · drag to swap · right-click for more</span>
+      </div>
+    </main>
+
+    <aside class="pane pane-right" id="paneRight" aria-label="Inspector"></aside>
+  </div>
+
+  <section class="sheet" id="sheet" aria-label="Tools">
+    <div class="sheet-body" id="sheetBody"></div>
+    <nav class="tabs" aria-label="Tool tabs" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="box" hidden><i data-icon="pencil" data-size="20"></i><span>Box</span></button>
+      <button type="button" class="tab" role="tab" data-tab="pictures"><i data-icon="image" data-size="20"></i><span>Pictures</span></button>
+      <button type="button" class="tab" role="tab" data-tab="layout"><i data-icon="layout" data-size="20"></i><span>Layout</span></button>
+      <button type="button" class="tab" role="tab" data-tab="text"><i data-icon="type" data-size="20"></i><span>Text</span></button>
+      <button type="button" class="tab" role="tab" data-tab="background"><i data-icon="palette" data-size="20"></i><span>Background</span></button>
+      <button type="button" class="tab" role="tab" data-tab="motion"><i data-icon="sparkles" data-size="20"></i><span>Motion</span></button>
+    </nav>
+  </section>
+</div>
+
+<!-- Panels: moved into the side panes (desktop) or the bottom sheet (phone) by js/app.js -->
+<div id="panelSource" hidden>
+
+  <section class="panel" data-panel="pictures" aria-labelledby="hPictures">
+    <div class="panel-head"><h2 id="hPictures">Pictures &amp; videos</h2><span class="count mono" id="picCount">0</span></div>
+    <button class="dropzone" id="dropzone" type="button">
+      <i data-icon="upload" data-size="22"></i>
+      <strong>Drop pictures or videos</strong>
+      <span>or tap to choose · they stay on your device</span>
+    </button>
+    <p class="note" id="libNote">Tap one to put it on the board or take it off. Up to 12 boxes.</p>
+    <ul class="thumbs" id="thumbs" aria-label="Your library"></ul>
+    <div class="block">
+      <div class="row-head"><h3 class="block-title">Samples</h3><button class="btn btn-line btn-sm" type="button" id="sampleAll"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add all</span></button></div>
+      <p class="note">Tap a sample to add just that one.</p>
+      <ul class="thumbs samples" id="samples" aria-label="Sample pictures"></ul>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="layout" aria-labelledby="hLayout">
+    <div class="panel-head"><h2 id="hLayout">Layout</h2><span class="count" id="layoutName">Fit to pictures</span></div>
+    <div class="layouts" id="layoutGrid" role="group" aria-label="Layouts"></div>
+    <button class="btn btn-secondary" id="shuffleBtn3" type="button"><i data-icon="shuffle" class="spin-icon"></i><span>Shuffle this layout</span></button>
+    <p class="note">Resized boxes stay where you put them. Pick a layout again to start fresh.</p>
+  </section>
+
+  <section class="panel" data-panel="text" aria-labelledby="hText">
+    <div class="panel-head"><h2 id="hText">Text</h2><span class="count" id="textCount">0 text boxes</span></div>
+    <p class="note">Pick a style to add a text box. It takes a free spot; drag it where you want, then click it to write.</p>
+    <div class="styles" id="styleGrid" role="group" aria-label="Text styles"></div>
+    <div class="block">
+      <label class="block-title" for="boardFont">Board font</label>
+      <select class="input select" id="boardFont"></select>
+      <span class="sub-note">Used by all text that has no font of its own.</span>
+    </div>
+    <div class="block" id="textListBlock">
+      <h3 class="block-title">On the board</h3>
+      <ul class="text-list" id="textList"></ul>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="background" aria-labelledby="hBg">
+    <div class="panel-head"><h2 id="hBg">Background</h2></div>
+    <div class="seg seg-4" id="bgTypeSeg" role="group" aria-label="Background type">
+      <button type="button" data-bg="color">Colour</button>
+      <button type="button" data-bg="gradient">Gradient</button>
+      <button type="button" data-bg="pattern">Pattern</button>
+      <button type="button" data-bg="image">Picture</button>
+    </div>
+    <div class="bg-sub" data-for="gradient">
+      <div class="seg seg-3" id="gradKindSeg" role="group" aria-label="Gradient style">
+        <button type="button" data-kind="linear">Linear</button>
+        <button type="button" data-kind="radial">Radial</button>
+        <button type="button" data-kind="mesh">Soft mesh</button>
+      </div>
+      <div class="slider">
+        <div class="slider-head"><label for="angleRange">Direction</label><output class="mono" id="angleVal">135°</output></div>
+        <input type="range" id="angleRange" min="0" max="360" step="5" value="135">
+      </div>
+    </div>
+    <div class="bg-sub" data-for="pattern">
+      <div class="patterns" id="patternGrid" role="group" aria-label="Pattern"></div>
+      <div class="slider">
+        <div class="slider-head"><label for="pscaleRange">Pattern size</label><output class="mono" id="pscaleVal">100%</output></div>
+        <input type="range" id="pscaleRange" min="40" max="300" step="5" value="100">
+      </div>
+    </div>
+    <div class="bg-sub" data-for="image">
+      <div class="row-head"><span class="mini-label">Picture</span><button class="btn btn-line btn-sm" type="button" id="bgPick"><i data-icon="images" data-size="14"></i><span>Choose</span></button></div>
+      <div class="bg-pic" id="bgPic"><span>No picture yet</span></div>
+      <div class="slider">
+        <div class="slider-head"><label for="blurRange">Blur</label><output class="mono" id="blurVal">0</output></div>
+        <input type="range" id="blurRange" min="0" max="60" step="1" value="0">
+      </div>
+      <div class="slider">
+        <div class="slider-head"><label for="shadeRange">Lighter · darker</label><output class="mono" id="shadeVal">0</output></div>
+        <input type="range" id="shadeRange" min="-80" max="80" step="1" value="0" class="center-fill">
+      </div>
+    </div>
+    <div id="bgColors" class="color-stack"></div>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>Grain</span><small>a fine film texture on top</small></div>
+      <button type="button" class="switch" role="switch" id="grainOn" aria-checked="false" aria-label="Grain"><span></span></button>
+    </div>
+    <div class="swatch-block" id="picSwatchBlock">
+      <div class="row-head"><span class="mini-label">Match your pictures</span><button type="button" class="btn btn-line btn-sm" id="matchBtn"><i data-icon="sparkles" data-size="14"></i><span>Match</span></button></div>
+      <p class="note">Each press tries another background made from your pictures' colours.</p>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="motion" aria-labelledby="hMotion">
+    <div class="panel-head"><h2 id="hMotion">Motion</h2></div>
+    <div class="block">
+      <div class="row-head"><h3 class="block-title" id="hIntro"><span class="scope">Whole board</span>Intro</h3><button class="btn btn-line btn-sm" type="button" id="playIntro"><i data-icon="play" data-size="12" data-stroke="2"></i><span>Play</span></button></div>
+      <p class="note">How all the boxes arrive. It plays once when the board opens and at the start of a GIF or video.</p>
+    <div class="motion-list" id="introList" role="radiogroup" aria-labelledby="hIntro">
+      <button type="button" role="radio" data-intro="none"><strong>None</strong><span>Everything is just there</span></button>
+      <button type="button" role="radio" data-intro="settle"><strong>Settle</strong><span>Boxes rise into place one by one</span></button>
+      <button type="button" role="radio" data-intro="cascade"><strong>Cascade</strong><span>A wave from the top corner</span></button>
+      <button type="button" role="radio" data-intro="pop"><strong>Pop</strong><span>Boxes spring up with a little bounce</span></button>
+      <button type="button" role="radio" data-intro="slide"><strong>Slide in</strong><span>Each box slides in from its nearest edge</span></button>
+      <button type="button" role="radio" data-intro="assemble"><strong>Assemble</strong><span>Boxes start mixed up and glide home</span></button>
+    </div>
+    </div>
+    <div class="block">
+      <h3 class="block-title"><span class="scope">One box</span>Box motion</h3>
+      <p class="note" id="boxMotionNote">Select a box on the board to give just that box its own motion: slow zoom, pan, float, pulse, or moving text.</p>
+      <button class="btn btn-line crop-move" type="button" id="boxMotionGo" hidden><i data-icon="sparkles" data-size="15"></i><span>Motion for the selected box</span></button>
+      <ul class="text-list" id="motionList" aria-label="Boxes that move"></ul>
+    </div>
+    <p class="note" id="motionNote" hidden>Your device asks for less motion, so it's paused here. It still plays in a GIF or video download.</p>
+  </section>
+
+  <section class="panel" data-panel="board" aria-labelledby="hBoard">
+    <div class="panel-head"><h2 id="hBoard">Board</h2></div>
+    <div class="block">
+      <h3 class="block-title">Size</h3>
+      <div class="seg seg-4" id="aspectSeg" role="group" aria-label="Board size">
+        <button type="button" data-aspect="1:1">1:1</button>
+        <button type="button" data-aspect="4:5">4:5</button>
+        <button type="button" data-aspect="9:16">9:16</button>
+        <button type="button" data-aspect="16:9">16:9</button>
+      </div>
+      <span class="sub-note mono" id="aspectNote">1080 × 1350 · post</span>
+    </div>
+    <div class="block">
+      <div class="ctl-row">
+        <div class="ctl-label"><span>Columns</span><small>min 2 · max 6</small></div>
+        <div class="stepper" data-stepper="cols">
+          <button type="button" data-step="-1" aria-label="Fewer columns"><i data-icon="minus" data-stroke="2" data-size="14"></i></button>
+          <output class="mono" id="colsVal" aria-live="polite">4</output>
+          <button type="button" data-step="1" aria-label="More columns"><i data-icon="plus" data-stroke="2" data-size="14"></i></button>
+        </div>
+      </div>
+      <div class="ctl-row">
+        <div class="ctl-label"><span>Rows</span><small id="rowsNote">auto · or 2 to 10</small></div>
+        <div class="stepper" data-stepper="rows">
+          <button type="button" data-step="-1" aria-label="Fewer rows"><i data-icon="minus" data-stroke="2" data-size="14"></i></button>
+          <output class="mono" id="rowsVal" aria-live="polite">5</output>
+          <button type="button" data-step="1" aria-label="More rows"><i data-icon="plus" data-stroke="2" data-size="14"></i></button>
+        </div>
+      </div>
+      <button class="link-btn" type="button" id="rowsAuto" hidden>Back to automatic rows</button>
+      <div class="slider">
+        <div class="slider-head"><label for="gapRange">Gap</label><output class="mono" id="gapVal">16 px</output></div>
+        <input type="range" id="gapRange" min="0" max="48" step="1" value="16">
+      </div>
+      <div class="slider">
+        <div class="slider-head"><label for="radiusRange">Corners</label><output class="mono" id="radiusVal">24 px</output></div>
+        <input type="range" id="radiusRange" min="0" max="64" step="1" value="24">
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="box" aria-labelledby="hBox">
+    <div class="panel-head">
+      <h2 id="hBox">Picture box</h2>
+      <div class="head-actions">
+        <button class="icon-btn" type="button" id="boxDup" aria-label="Duplicate box" title="Duplicate"><i data-icon="copy" data-size="16"></i></button>
+        <button class="icon-btn danger" type="button" id="boxDel" aria-label="Delete box" title="Delete (Del)"><i data-icon="trash" data-size="16"></i></button>
+        <button class="icon-btn" type="button" id="boxClose" aria-label="Done" title="Done (Esc)"><i data-icon="x" data-size="16"></i></button>
+      </div>
+    </div>
+    <div class="block" data-spot="layout">
+      <div class="row-head"><h3 class="block-title">Size</h3><button class="link-btn" type="button" id="sizeReset">Let the layout decide</button></div>
+      <div class="two-steppers">
+        <div class="ctl-row">
+          <div class="ctl-label"><span>Width</span><small id="wNote">cells</small></div>
+          <div class="stepper" data-boxstep="w">
+            <button type="button" data-step="-1" aria-label="Narrower"><i data-icon="minus" data-stroke="2" data-size="14"></i></button>
+            <output class="mono" id="boxW">1</output>
+            <button type="button" data-step="1" aria-label="Wider"><i data-icon="plus" data-stroke="2" data-size="14"></i></button>
+          </div>
+        </div>
+        <div class="ctl-row">
+          <div class="ctl-label"><span>Height</span><small id="hNote">cells</small></div>
+          <div class="stepper" data-boxstep="h">
+            <button type="button" data-step="-1" aria-label="Shorter"><i data-icon="minus" data-stroke="2" data-size="14"></i></button>
+            <output class="mono" id="boxH">1</output>
+            <button type="button" data-step="1" aria-label="Taller"><i data-icon="plus" data-stroke="2" data-size="14"></i></button>
+          </div>
+        </div>
+      </div>
+      <span class="sub-note desk-only">Or drag the handles on the box. It snaps to the grid.</span>
+    </div>
+
+    <div class="block" data-for="media" data-spot="pictures">
+      <div class="row-head"><h3 class="block-title" id="mediaTitle">Picture</h3><button class="btn btn-line btn-sm" type="button" id="mediaAdd"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add to slideshow</span></button></div>
+      <ul class="media-strip" id="mediaStrip"></ul>
+      <div class="seg seg-2" id="fitSeg" role="group" aria-label="How the picture sits">
+        <button type="button" data-fit="cover">Fill the box</button>
+        <button type="button" data-fit="contain">Show all of it</button>
+      </div>
+      <div class="crop-ctl" id="cropCtl" data-keep-adjust>
+        <div class="row-head"><span class="mini-label" id="cropLabel">Which part shows</span><button class="link-btn" type="button" id="cropReset">Centre it</button></div>
+        <button class="btn btn-line crop-move" type="button" id="cropMove" aria-pressed="false"><i data-icon="move" data-size="15"></i><span>Move the picture</span></button>
+        <div class="slider">
+          <div class="slider-head"><label for="cropZoom">Zoom</label><output class="mono" id="cropZoomVal">100%</output></div>
+          <input type="range" id="cropZoom" min="100" max="400" step="5" value="100">
+        </div>
+      </div>
+      <div id="containFill"></div>
+      <div class="show-opts" id="showOpts">
+        <span class="mini-label">Slideshow</span>
+        <div class="seg seg-3" id="showSeg" role="group" aria-label="Slideshow change">
+          <button type="button" data-show="slide">Slide</button>
+          <button type="button" data-show="fade">Fade</button>
+          <button type="button" data-show="scroll">Scroll up</button>
+        </div>
+        <div class="slider">
+          <div class="slider-head"><label for="everyRange">Each one shows for</label><output class="mono" id="everyVal">2.5 s</output></div>
+          <input type="range" id="everyRange" min="1" max="8" step="0.5" value="2.5">
+        </div>
+      </div>
+    </div>
+
+    <div class="block" data-for="text" data-spot="text background">
+      <h3 class="block-title">Style</h3>
+      <div class="chips" id="boxStyleChips"></div>
+      <div id="boxFill"></div>
+    </div>
+
+    <div class="block" data-spot="text">
+      <div class="row-head"><h3 class="block-title" id="layersTitle">Text</h3><button class="btn btn-line btn-sm" type="button" id="layerAdd"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add text</span></button></div>
+      <div class="ctl-row" id="scrimRow">
+        <div class="ctl-label"><span>Shade behind text</span><small>keeps captions readable</small></div>
+        <button type="button" class="switch" role="switch" id="scrimOn" aria-checked="false" aria-label="Shade behind text"><span></span></button>
+      </div>
+      <div class="layers" id="layers"></div>
+    </div>
+
+    <div class="block" data-spot="motion">
+      <h3 class="block-title"><span class="scope">One box</span>Motion for this box</h3>
+      <p class="note">Only this box moves, over and over. How the whole board arrives is set in the Motion tool.</p>
+      <div class="chips" id="boxMotionChips" role="radiogroup" aria-label="Motion for this box"></div>
+    </div>
+  </section>
+</div>
+
+<template id="layerTpl">
+  <div class="layer">
+    <textarea class="input layer-text" rows="2" maxlength="400" aria-label="Text"></textarea>
+    <div class="two-eq">
+      <select class="input select" data-f="font" aria-label="Font"></select>
+      <select class="input select" data-f="weight" aria-label="Weight">
+        <option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option>
+      </select>
+    </div>
+    <div class="slider">
+      <div class="slider-head"><span>Size</span><output class="mono" data-o="size">48 px</output></div>
+      <input type="range" data-f="size" min="10" max="320" step="1" aria-label="Text size">
+    </div>
+    <div class="layer-color"></div>
+    <div class="layer-row">
+      <div class="pos-grid" role="group" aria-label="Position in the box"></div>
+      <div class="layer-toggles">
+        <button type="button" class="tog" data-t="italic" aria-pressed="false" title="Italic" aria-label="Italic"><i data-icon="italic" data-size="16"></i></button>
+        <button type="button" class="tog" data-t="upper" aria-pressed="false" title="All caps" aria-label="All caps"><i data-icon="caseUpper" data-size="16"></i></button>
+      </div>
+    </div>
+    <div class="two-eq">
+      <div class="slider">
+        <div class="slider-head"><span>Line height</span><output class="mono" data-o="lh">1.15</output></div>
+        <input type="range" data-f="lh" min="0.7" max="2" step="0.05" aria-label="Line height">
+      </div>
+      <div class="slider">
+        <div class="slider-head"><span>Spacing</span><output class="mono" data-o="ls">0</output></div>
+        <input type="range" data-f="ls" min="-0.08" max="0.4" step="0.01" aria-label="Letter spacing">
+      </div>
+    </div>
+    <div class="layer-foot">
+      <button type="button" class="icon-btn" data-a="up" aria-label="Move this text up"><i data-icon="chevronUp" data-size="16"></i></button>
+      <button type="button" class="icon-btn" data-a="down" aria-label="Move this text down"><i data-icon="chevronDown" data-size="16"></i></button>
+      <button type="button" class="icon-btn danger" data-a="del" aria-label="Remove this text"><i data-icon="trash" data-size="16"></i></button>
+    </div>
+  </div>
+</template>
+
+<div class="ctx" id="ctxMenu" role="menu" hidden></div>
+
+<dialog class="dl pick" id="pickDialog" aria-labelledby="pickTitle">
+  <div class="dl-inner">
+    <span class="handle" aria-hidden="true"></span>
+    <div class="dl-head">
+      <h2 id="pickTitle">Replace picture</h2>
+      <button type="button" class="icon-btn" id="pickClose" aria-label="Close"><i data-icon="x" data-size="20"></i></button>
+    </div>
+    <button class="dropzone" id="pickDevice" type="button"><i data-icon="upload" data-size="20"></i><strong>From this device</strong></button>
+    <span class="mini-label" id="pickLibLabel">Your library</span>
+    <ul class="thumbs pick-grid" id="pickLib"></ul>
+    <span class="mini-label">Samples</span>
+    <ul class="thumbs pick-grid" id="pickSamples"></ul>
+  </div>
+</dialog>
+
+<dialog class="dl" id="dlDialog" aria-labelledby="dlTitle">
+  <div class="dl-inner">
+    <span class="handle" aria-hidden="true"></span>
+    <div class="dl-head">
+      <h2 id="dlTitle">Download</h2>
+      <button type="button" class="icon-btn" id="dlClose" aria-label="Close"><i data-icon="x" data-size="20"></i></button>
+    </div>
+    <div class="dl-group">
+      <span class="mini-label" id="fmtLabel">Format</span>
+      <div class="seg seg-5" id="fmtSeg" role="group" aria-labelledby="fmtLabel">
+        <button type="button" data-fmt="png">PNG</button>
+        <button type="button" data-fmt="jpg">JPG</button>
+        <button type="button" data-fmt="webp">WebP</button>
+        <button type="button" data-fmt="gif">GIF</button>
+        <button type="button" data-fmt="video">Video</button>
+      </div>
+    </div>
+    <div class="dl-group" id="scaleGroup">
+      <span class="mini-label" id="scaleLabel">Sharpness</span>
+      <div class="cards" id="scaleCards" role="group" aria-labelledby="scaleLabel"></div>
+    </div>
+    <div class="dl-group" id="qualGroup">
+      <span class="mini-label" id="qualLabel">Quality</span>
+      <div class="seg seg-3" id="qualSeg" role="group" aria-labelledby="qualLabel">
+        <button type="button" data-q="0.95">Best</button>
+        <button type="button" data-q="0.85">High</button>
+        <button type="button" data-q="0.7">Light</button>
+      </div>
+    </div>
+    <div class="dl-group" id="lenGroup">
+      <span class="mini-label" id="lenLabel">Length</span>
+      <div class="seg seg-4" id="lenSeg" role="group" aria-labelledby="lenLabel">
+        <button type="button" data-len="3">3 s</button>
+        <button type="button" data-len="5">5 s</button>
+        <button type="button" data-len="8">8 s</button>
+        <button type="button" data-len="12">12 s</button>
+      </div>
+      <div class="ctl-row">
+        <div class="ctl-label"><span>Start with the board intro</span></div>
+        <button type="button" class="switch" role="switch" id="dlIntro" aria-checked="true" aria-label="Start with the board intro"><span></span></button>
+      </div>
+    </div>
+    <p class="note" id="dlHint">2× is the sharp one for posts.</p>
+    <div class="dl-actions">
+      <button type="button" class="btn btn-primary btn-xl" id="saveBtn"><span class="save-progress" aria-hidden="true"></span><i data-icon="download" data-stroke="2" class="ico-default"></i><i data-icon="loader" data-stroke="2" class="ico-busy"></i><i data-icon="check" data-stroke="2.5" class="ico-done"></i><span class="save-label" id="saveLabel">Save picture</span></button>
+      <button type="button" class="btn btn-secondary btn-xl" id="shareBtn" hidden><i data-icon="share" data-stroke="2"></i><span>Share</span></button>
+    </div>
+    <span class="lock-note"><i data-icon="lock" data-size="13" data-stroke="2"></i>Made on this device. Nothing is uploaded.</span>
+  </div>
+</dialog>
+
+<div class="drop-veil" id="dropVeil" aria-hidden="true"><div><i data-icon="imagePlus" data-size="32"></i><span>Drop to add</span></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+<div id="videoHost" aria-hidden="true"></div>
+</body>
+</html>

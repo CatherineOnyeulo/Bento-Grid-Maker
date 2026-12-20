@@ -1,0 +1,77 @@
+/* Bento design tokens — the one place for colour, type, radius, spacing and motion.
+   Design system v0.1 (see the design canvas). Change the look here, not in app.css. */
+
+:root {
+  /* the one accent: always a fill, with graphite text on it */
+  --accent: #C8F135;
+  --accent-hover: #D4F95A;
+  --on-accent: #0E0F10;
+
+  --font-ui: Geist, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --fs-display: 40px;
+  --fs-title: 20px;
+  --fs-head: 15px;
+  --fs-body: 14px;
+  --fs-small: 13px;
+  --fs-label: 12px;
+  --fs-tiny: 11px;
+
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
+
+  --t-press: 100ms;
+  --t-ui: 180ms;
+  --t-toggle: 200ms;
+  --t-glide: 460ms;
+  --t-settle: 520ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-ui: cubic-bezier(.3, .7, .4, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+
+  --topbar-h: 56px;
+  --rail-w: 64px;
+  --pane-left-w: 280px;
+  --pane-right-w: 312px;
+}
+
+/* Graphite — dark, the default */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E0F10;
+  --panel: #161719;
+  --raise: #1E2022;
+  --chip: #2A2C2F;
+  --line: #2A2C2F;
+  --line-2: #3A3D41;
+  --text: #F3F4F1;
+  --muted: #9EA2A8;
+  --canvas: #0B0C0D;
+  --dot: #1F2124;
+  --danger: #FF6B5B;
+  --board-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .04);
+  --pop-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+  --scrim: rgba(5, 6, 7, .62);
+}
+
+/* Paper — light */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #EEEEEB;
+  --panel: #FFFFFF;
+  --raise: #F3F3F1;
+  --chip: #FFFFFF;
+  --line: #E2E2DE;
+  --line-2: #C9C9C4;
+  --text: #141516;
+  --muted: #5F636A;
+  --canvas: #E7E7E3;
+  --dot: #D2D2CD;
+  --danger: #D93A2B;
+  --board-shadow: 0 24px 60px rgba(20, 21, 22, .16), 0 0 0 1px rgba(20, 21, 22, .05);
+  --pop-shadow: 0 20px 60px rgba(20, 21, 22, .18);
+  --scrim: rgba(20, 21, 22, .38);
+}

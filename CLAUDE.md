@@ -1,0 +1,121 @@
+# Bento Maker — brief
+
+A small web app that turns a handful of pictures and videos into one designed bento grid, ready to post or drop on a slide — as a still, a GIF or a short video.
+
+## Who it is for
+
+Designers, creators, makers and small businesses who want to show several pieces of their work in one post or slide that looks **designed, not dumped**.
+
+## What it does (the core loop)
+
+1. Drop pictures and videos in. They go into your library.
+2. Bento Maker lays the ones you choose out as a bento grid by itself.
+3. Shuffle, pick a layout, resize and swap boxes until it looks right.
+4. Add text boxes (title, number, quote, caption…).
+5. Download at the right size for a post or a slide.
+
+## What is in it
+
+**Library**
+- Drop as many pictures and videos as you like (drag and drop, paste, or pick from the device).
+- Upload ten, use five: each item in the library is on or off the board with one tap.
+- Sample pictures, drawn in the browser (no image files shipped), can be added one by one or all at once.
+
+**Layout**
+- Nine automatic layouts, each shown as a live preview of your own boxes: Fit, Mosaic, Columns, Hero, Spotlight, Banner, Split, Even, Stagger.
+- "Fit": tall pictures get tall boxes, wide pictures get wide boxes.
+- **Shuffle** moves the boxes to new places with a smooth glide — never a jump.
+- Drag one box onto another to swap them; drop a box on an empty cell to move it there.
+
+**Boxes** (click a box to select it)
+- Resize with handles on the box edges and corners; it snaps to whole grid cells and the other boxes move out of the way. Width/height steppers in the side panel do the same.
+- Right-click (long-press on touch) for: Edit, Replace, Add to this box, Reset size, Delete. The Delete key works too.
+- Replace a picture or video from the library, the samples or the device.
+- One box can hold several pictures/videos, shown as a slideshow (slide, fade or scroll).
+- Fill or fit the picture in its box.
+- Choose which part of a picture shows: double-click the box (or "Move the picture") and drag it; scroll or the Zoom slider to zoom. The cropped-off part shows faintly while moving. Each picture in a slideshow keeps its own position.
+
+**Text** (lives in grid boxes, like pictures)
+- Text boxes start from a style: Headline, Headline + line, Number, Quote, Caption, List, Call to action.
+- A box can hold several pieces of text; each has its own font, weight, size, colour, alignment, position (9-point), line height, letter spacing, upper case and italic.
+- Text boxes have a fill colour (or none). A whole bento can be text.
+- A caption can sit over a picture box, with an optional shade behind it.
+- Clicking text on the board opens it for editing.
+- Fonts: a curated set to pick from; the board default is a sans (Geist), never a serif imposed by the app.
+- No automatic counts on the board (e.g. "6 pieces of work"). Only text the user writes appears.
+
+**Board**
+- Four sizes: **1:1, 4:5, 9:16, 16:9**.
+- Columns (2–6), rows (auto, or 2–10), gap, corner roundness.
+- Background: colour, gradient (linear / radial / soft mesh, angle, 2–3 colours), pattern (dots, grid, lines, checks, waves, plus; colour, scale), or a picture (blur, shade). Grain can be added on top of any.
+- Background can be themed from the pictures.
+- Every colour control has swatches plus a "+" that opens a full colour picker and a hex field.
+
+**Motion**
+- **Board intro** (the only whole-board motion): how the boxes arrive — Settle, Cascade, Pop, Slide in, Assemble, or none. Plays on open, on "Play", and at the start of GIF/video downloads.
+- **Per-box motion** (one box at a time): slow zoom, pan, float, pulse; slideshow for boxes with several items; marquee, typewriter or rise for text; videos play in their box.
+- When the device is set to reduce motion, everything simply appears; downloads still move.
+
+**Download**
+- Sharp PNG at twice the display size, as the default.
+- Other still formats and qualities (PNG / JPG / WebP, 1×–3×).
+- Animated GIF.
+- Video (MP4), made frame by frame in the browser so the intro never stutters; browsers that cannot do that record it as it plays (WebM). No sound.
+- File names say what the file is: board name (or its first text), shape, kind and size, e.g. "My first product - 4x5 post - picture 2160x2700.png". Saving the same thing again adds " (1)", " (2)"…
+
+**Saving**
+- Work is saved in the browser, so a refresh never loses it.
+
+## What to leave out
+
+- Sign-in.
+- A database.
+- Pre-made templates with placeholder pictures (text styles are fine: the user writes the words).
+- Free-form, overlapping placement: boxes always sit on the grid.
+
+## Done when
+
+On a phone: drop five pictures, shuffle twice, add a title, and download a sharp 4:5 picture you would post today.
+
+## Decisions (settled with the owner)
+
+2026-12-20, third round:
+- **Pictures can be repositioned and zoomed inside their box** (see Boxes).
+- **The tool rail drives the box editor:** with a box selected, picking a tool highlights the matching part of the box editor (Pictures → picture, Layout → size, Text → text, Motion → motion for this box).
+- **Motion is labelled by scope:** "Whole board" (the intro) and "One box" (a box's own motion), so they are never confused.
+- **No permanent help cards in panels.** Guidance is short first-time tips, each shown once and remembered.
+
+2026-12-20, second round (these replace earlier ones where they differ):
+- **Name: Bento Maker.**
+- **Video in and out.** Videos can go in boxes; downloads include a video file made in the browser (MP4 where supported, WebM otherwise). Still nothing is uploaded.
+- **Resizing: handles that snap to grid cells**, others move out of the way, plus steppers in the side panel.
+- **Text: Option A.** Text lives in grid boxes (whole bento can be text) and can be a caption over a picture box. Text boxes start from styles with different sizes and positions (including a number style), and a box can hold several pieces of text.
+- **No stat box and no automatic counts on the board.**
+- **Motion:** whole-board motion is an intro only; anything that loops is set per box.
+- **Tool rail:** each rail button opens its own panel (one at a time). The right side shows the selected box, or board settings when nothing is selected.
+- **Boxes on the board: max 12.** The library itself has no limit.
+
+2026-12-20, first round (still in force):
+- **App theme:** dark mode is primary ("quiet dark studio"), with a switch to a light mode ("light paper studio").
+- **Grid limits are shown on every control:** columns 2–6, rows 2–10, boxes max 12.
+- **Design system v0.1 (from the owner's references):** graphite dark / paper light interface, **one accent only: lime `#C8F135`**, used as a fill with graphite text, only for the main action, the selected box, slider fills and active markers. UI type: Geist + Geist Mono. Radii 6/10/14/20/pill. Motion: press 120 ms, glide 460 ms, settle 520 ms with 60 ms stagger.
+- **Direction: Option A — Studio.** Desktop: top bar (project, undo/redo, theme, Shuffle, Download), left tool rail, the active tool's panel, board in the centre on a dotted canvas, inspector on the right. Phone: board on top, Shuffle under it, tool sheet with bottom tabs, Download opens a bottom sheet. Design canvas: https://claude.ai/artifact/1SJDms1v2M5DoHDjS9ryZF . Options B and C are not used.
+- Layouts are automatic arrangements of whatever you choose, not pre-made designs.
+
+---
+
+## Build rules (every change must follow these)
+
+1. **Plain HTML, CSS and JavaScript** in this folder. No framework, no build step, nothing to install. It must deploy to Vercel as static files as-is.
+2. **Downloads are drawn on a `<canvas>`**, from the same layout and drawing code as the screen, so they match what you see and stay sharp (2× by default).
+3. **Pictures and videos never leave the browser.** No uploads, no network calls with media data, no analytics on content. (Web fonts are the only network requests.)
+4. **Lucide icons** for all icons.
+5. **Hide every scroll bar** (scrolling still works).
+6. The page has a **title, a short description and a preview picture** (Open Graph / Twitter meta) for when the link is shared. After deploy, `og:image` needs the full site address.
+7. It must **look like a real product, not a template.** Use the frontend-design and fable-micro-interactions skills when designing or changing the interface. The visual direction comes from the owner's references (see Decisions); do not invent one.
+8. Dark mode is the default; a light mode is one switch away and remembered.
+9. All app colours, type, radii and spacing live in CSS custom properties in one place, so the look can be swapped without touching layout code.
+10. **No sign-in, no database.** Ever.
+11. Respect `prefers-reduced-motion` everywhere: motion becomes instant, nothing is lost.
+12. Mobile first: the "done when" test above runs on a phone and must pass.
+13. Saved work lives in the browser only (localStorage / IndexedDB).
