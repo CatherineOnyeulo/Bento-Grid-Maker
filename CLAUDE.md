@@ -111,7 +111,7 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 3. **Pictures and videos never leave the browser.** No uploads, no network calls with media data, no analytics on content. (Web fonts are the only network requests.)
 4. **Lucide icons** for all icons.
 5. **Hide every scroll bar** (scrolling still works).
-6. The page has a **title, a short description and a preview picture** (Open Graph / Twitter meta) for when the link is shared. After deploy, `og:image` needs the full site address.
+6. The page has a **title, a short description and a preview picture** (Open Graph / Twitter meta) for when the link is shared. `og:image` uses the full site address: https://bento-grid-maker-neon.vercel.app (GitHub: CatherineOnyeulo/Bento-Grid-Maker; Vercel deploys every push to main).
 7. It must **look like a real product, not a template.** Use the frontend-design and fable-micro-interactions skills when designing or changing the interface. The visual direction comes from the owner's references (see Decisions); do not invent one.
 8. Dark mode is the default; a light mode is one switch away and remembered.
 9. All app colours, type, radii and spacing live in CSS custom properties in one place, so the look can be swapped without touching layout code.
