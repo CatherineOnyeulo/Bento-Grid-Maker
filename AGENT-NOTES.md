@@ -26,7 +26,8 @@ Every widget also has its own colour, text colour and box fill. The rest works l
 All in a desktop browser, using sample pictures.
 
 - **Builds with no errors:** Bento has no build step, so I took this to mean that every script passes a syntax check and the page runs with no errors. Both pass.
-- **Each widget:** added from the Add menu, edited, resized with a handle, moved onto another box, and undone and redone. All five pass. Drags and resizes were simulated by script.
+- **Each widget:** added from the Add menu, edited, resized with a handle, moved onto another box, and undone and redone. All five pass.
+- **Final re-check on the finished code:** I added and edited all five again, then resized and moved each one with real mouse drags, and downloaded a 4:5 picture. No errors, and the picture matches the screen. On the first run, three of the ten drags did nothing (resizing the ring, resizing the bars, moving the number). All three worked when I repeated them with a short pause between steps. I think my test was going too fast, but I did not prove it, so look out for it on the phone.
 - **4:5 picture:** downloads with no error. Passed on a desktop size and on a phone-sized window (375 wide) starting from an empty board.
 - **Download matches the screen:** compared by pixel for all five widgets in 1:1, 4:5, 9:16 and 16:9. The only differences are slight edge smoothing.
 - **Video:** a 3 second 4:5 MP4 saves, and its last frame matches the picture. **GIF, JPG and WebP** save without an error; I did not compare those by pixel. Video and GIF were only made in 4:5.
@@ -40,7 +41,7 @@ I could not test on a real phone, so please do this part:
 
 1. Tap **Add** and add each of the five widgets.
 2. Change its numbers. Check that the keyboard does not hide what you are typing.
-3. Resize one with the handles and drag one onto another, with a finger.
+3. Resize one with the handles and drag one onto another, with a finger. If a drag does nothing, note which widget and what you did just before.
 4. Download a 4:5 picture and compare it with the screen.
 5. If the phone is an iPhone, do this in Safari. I only tested in a Chrome-type browser.
 
