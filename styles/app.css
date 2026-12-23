@@ -518,7 +518,8 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .w-pic[aria-pressed="true"] img { opacity: 1; }
 .w-pic b { position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-tiny); font-weight: 500; }
 .w-pic b:empty { display: none; }
-.add-btn { height: 32px; }
+.add-btn { height: 32px; order: -1; }
+.toast:not(.on) { pointer-events: none !important; } /* a hidden message must not catch taps meant for Add */
 .stage-meta .add-btn ~ .hint::before { content: none; }
 
 /* right-click / long-press menu */
@@ -657,6 +658,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .sel .handle::before { inset: calc(-16px * var(--inv, 1)); }
   .ctx { left: 8px !important; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto !important; border-radius: 18px; }
   .ctx button { height: 48px; font-size: var(--fs-body); }
+  .add-btn { order: 0; }
   .stage-meta { gap: var(--s-2); }
   .stage-meta .size-label { margin-right: auto; white-space: nowrap; }
   .stage-meta .btn { padding: 0 12px; }

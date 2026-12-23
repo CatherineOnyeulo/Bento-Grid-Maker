@@ -190,6 +190,7 @@ function select(id, { layer = null, quiet = false } = {}) {
   renderBox();
   renderMotion();
   if (selected && changed) {
+    if (!mq.matches && !quiet && getBox().type === 'widget') $('#sheetBody').scrollTop = 0; // numbers first
     if (!layer) spotlight(mq.matches ? lastTool : 'pictures', mq.matches);
     tipOnce('box');
   }
