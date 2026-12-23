@@ -242,7 +242,7 @@ function avatars(ctx, wd, e) {
   const n = pics.length + (more ? 1 : 0);
   const step = 0.72; // how much of each circle shows before the next begins
   const d = Math.max(8, Math.min(h - pad * 2 - lab.h - gap, maxW / (1 + (n - 1) * step), Math.min(w, h) * 0.72));
-  const r = d / 2, y = pad + r, edge = Math.max(2, d * 0.05);
+  const r = d / 2, y = h - pad - lab.h - gap - r, edge = Math.max(2, d * 0.05);
   const xAt = (i) => pad + r + i * d * step;
   for (let i = 0; i < n; i++) {
     const x = xAt(i);

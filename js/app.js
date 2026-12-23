@@ -1007,8 +1007,8 @@ function wInput({ label, get, set, max, placeholder = '', hint = '', area = fals
     note.hidden = !note.textContent;
     if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
   };
-  input.addEventListener('input', () => { if (!theWidget()) return; set(input.value); widgetLive(); });
-  input.addEventListener('blur', () => { commitSoon.flush(); if (theWidget()) input.value = get(); check(); });
+  input.addEventListener('input', () => { if (!theWidget()) return; set(input.value); widgetLive(); showAccent(); });
+  input.addEventListener('blur', () => { commitSoon.flush(); if (theWidget()) input.value = get(); check(); board.sync(S, 'glide'); renderMotion(); });
   if (!area) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
   wUpdates.push(() => { if (document.activeElement !== input) { input.value = get(); check(); } });
   return el;
@@ -1144,6 +1144,8 @@ function buildWidgetFields(w) {
     ];
   }
 }
+// picture circles only need this colour when there is an extra circle
+function showAccent() { const w = theWidget(); wColors.accent.el.hidden = w.kind === 'avatars' && !w.more.trim(); }
 const ACCENT_LABEL = { ring: 'Ring colour', number: 'Change colour', bars: 'Bar colour', avatars: 'Extra circle colour', tags: 'Tag colour' };
 function renderWidget(b) {
   const w = b.widget;
@@ -1159,7 +1161,7 @@ function renderWidget(b) {
   for (const k of ['accent', 'ink', 'fill']) wColors[k].update();
   wColors.name(wColors.accent, ACCENT_LABEL[w.kind]);
   wColors.name(wColors.ink, 'Text colour');
-  wColors.accent.el.hidden = w.kind === 'avatars' && !w.more.trim();
+  showAccent();
   for (const fn of wUpdates) fn();
 }
 

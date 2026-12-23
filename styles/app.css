@@ -494,7 +494,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 #widgetBlock[hidden] + .block { padding-top: 0; border-top: 0; }
 .w-fields { display: flex; flex-direction: column; gap: var(--s-4); }
 .w-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.w-field textarea.input { height: auto; min-height: 112px; padding: 10px 12px; resize: none; line-height: 1.5; }
+.w-field textarea.input { font-family: inherit; height: auto; min-height: 112px; padding: 10px 12px; resize: none; line-height: 1.5; }
 .w-field .input[aria-invalid="true"] { border-color: var(--danger); }
 .w-fields .btn-line { width: 100%; }
 .w-pct { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
@@ -519,6 +519,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .w-pic b { position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-tiny); font-weight: 500; }
 .w-pic b:empty { display: none; }
 .add-btn { height: 32px; }
+.stage-meta .add-btn ~ .hint::before { content: none; }
 
 /* right-click / long-press menu */
 .ctx {
