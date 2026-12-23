@@ -34,7 +34,9 @@ All in a desktop browser, using sample pictures.
 
 ## What we must check next class
 
-On a real phone (I could not test on one):
+Open the test version on your phone (sign in to Vercel if it asks): https://bento-grid-maker-git-agent-widgets-catherineonyeulos-projects.vercel.app
+
+I could not test on a real phone, so please do this part:
 
 1. Tap **Add** and add each of the five widgets.
 2. Change its numbers. Check that the keyboard does not hide what you are typing.
