@@ -505,8 +505,8 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .w-bar .input { padding: 0 10px; }
 .w-bar .icon-btn { margin-top: 1px; }
 .w-bar-head { font-size: var(--fs-label); font-weight: 500; color: var(--muted); margin-bottom: -2px; }
-.w-hi span { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--line-2); transition: background var(--t-ui), border-color var(--t-ui), transform var(--t-press) ease-out; }
-.w-hi:hover span { border-color: var(--muted); }
+.w-hi span { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--muted); transition: background var(--t-ui), border-color var(--t-ui), transform var(--t-press) ease-out; }
+.w-hi:hover span { border-color: var(--text); }
 .w-hi[aria-pressed="true"] span { background: var(--accent); border-color: var(--text); transform: scale(1.15); }
 .w-pics { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 4px; }
 .w-pics:empty { display: none; }
@@ -657,6 +657,9 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .sel .handle::before { inset: calc(-16px * var(--inv, 1)); }
   .ctx { left: 8px !important; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto !important; border-radius: 18px; }
   .ctx button { height: 48px; font-size: var(--fs-body); }
+  .stage-meta { gap: var(--s-2); }
+  .stage-meta .size-label { margin-right: auto; white-space: nowrap; }
+  .stage-meta .btn { padding: 0 12px; }
   .ctx { max-height: calc(100dvh - 72px); }
   .w-field .input, .w-pct .input { height: 44px; font-size: 16px; } /* 16px: phones don't zoom in on it */
   .w-pct .input { width: 72px; }

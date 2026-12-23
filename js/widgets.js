@@ -134,7 +134,7 @@ function ring(ctx, wd, e) {
 const signOf = (t) => (/^\s*\+/.test(t) ? 1 : /^\s*[-−–]/.test(t) ? -1 : 0);
 function changePill(ctx, font, text, size, maxW) {
   const dir = signOf(text);
-  const padX = size * 0.62, arrow = dir ? size * 0.72 : 0, gap = dir ? size * 0.3 : 0;
+  const padX = size * 0.62, arrow = dir ? size * 0.72 : 0, gap = dir ? size * 0.42 : 0;
   const s = sizeFor(ctx, font, 600, [text], size, maxW - padX * 2 - arrow - gap);
   const tw = widthOf(ctx, font, 600, s, text);
   return { text, dir, size: s, padX, arrow, gap, w: tw + padX * 2 + arrow + gap, h: size * 1.6 };
@@ -203,8 +203,8 @@ function bars(ctx, wd, e) {
   const slot = step * 0.94;
   const small = labelSize * 0.8;
   const names = wd.bars.map((b) => b.label.trim()), values = wd.bars.map((b) => b.value.trim());
-  const nameSize = sizeFor(ctx, font, 500, names, small, slot, 12);
-  const valueSize = sizeFor(ctx, font, 600, values, small, slot, 12);
+  const nameSize = sizeFor(ctx, font, 500, names, small, slot, 10);
+  const valueSize = sizeFor(ctx, font, 600, values, small, slot, 4); // a number shrinks to fit; it is never cut short
   const nameH = names.some(Boolean) ? nameSize * 1.5 : 0;
   const base = h - pad - nameH;
   const topY = pad + (lab.h ? lab.h + labelSize * 0.5 : 0) + valueSize * 1.35;
@@ -220,7 +220,7 @@ function bars(ctx, wd, e) {
     // the first and last words may be wider than their bar: keep them inside the box
     const at = (tw) => clamp(cx, pad + tw / 2, w - pad - tw / 2);
     use(ctx, font, 600, valueSize);
-    let t = cut(ctx, values[i], slot);
+    let t = values[i];
     ctx.fillStyle = main ? ink : rgba(ink, SOFT);
     ctx.fillText(t, at(ctx.measureText(t).width), base - bh - valueSize * 0.42);
     use(ctx, font, 500, nameSize);
