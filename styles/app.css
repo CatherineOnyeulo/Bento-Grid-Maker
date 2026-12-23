@@ -490,14 +490,44 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .layer-foot { display: flex; justify-content: flex-end; gap: 2px; margin: -6px -6px -6px 0; }
 .layers:empty::before { content: "No text in this box yet."; font-size: var(--fs-label); color: var(--muted); }
 
+/* stat widget editor */
+#widgetBlock[hidden] + .block { padding-top: 0; border-top: 0; }
+.w-fields { display: flex; flex-direction: column; gap: var(--s-4); }
+.w-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.w-field textarea.input { height: auto; min-height: 112px; padding: 10px 12px; resize: none; line-height: 1.5; }
+.w-field .input[aria-invalid="true"] { border-color: var(--danger); }
+.w-fields .btn-line { width: 100%; }
+.w-pct { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.w-pct .input { width: 60px; height: 32px; padding: 0 8px; text-align: right; font-family: var(--font-mono); }
+.w-pct i { font-style: normal; }
+.w-bars { display: flex; flex-direction: column; gap: var(--s-2); }
+.w-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 36px; gap: 4px; align-items: start; }
+.w-bar .input { padding: 0 10px; }
+.w-bar .icon-btn { margin-top: 1px; }
+.w-bar-head { font-size: var(--fs-label); font-weight: 500; color: var(--muted); margin-bottom: -2px; }
+.w-hi span { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--line-2); transition: background var(--t-ui), border-color var(--t-ui), transform var(--t-press) ease-out; }
+.w-hi:hover span { border-color: var(--muted); }
+.w-hi[aria-pressed="true"] span { background: var(--accent); border-color: var(--text); transform: scale(1.15); }
+.w-pics { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 4px; }
+.w-pics:empty { display: none; }
+.w-pic { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--raise); transition: transform var(--t-press) ease-out, box-shadow var(--t-ui); }
+.w-pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; opacity: .5; transition: opacity var(--t-ui); }
+.w-pic:hover img { opacity: .8; }
+.w-pic:active { transform: scale(.95); }
+.w-pic[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.w-pic[aria-pressed="true"] img { opacity: 1; }
+.w-pic b { position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-tiny); font-weight: 500; }
+.w-pic b:empty { display: none; }
+.add-btn { height: 32px; }
+
 /* right-click / long-press menu */
 .ctx {
-  position: fixed; z-index: 140; min-width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md);
+  position: fixed; z-index: 140; min-width: 220px; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--panel); box-shadow: var(--pop-shadow); display: flex; flex-direction: column; gap: 1px;
   animation: ctx-in 140ms var(--ease-out);
 }
 @keyframes ctx-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-.ctx button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: var(--fs-small); text-align: left; }
+.ctx button { display: flex; align-items: center; flex: none; gap: 10px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: var(--fs-small); text-align: left; }
 .ctx button:hover, .ctx button:focus-visible { background: var(--raise); outline: none; }
 .ctx button i { color: var(--muted); }
 .ctx button.danger, .ctx button.danger i { color: var(--danger); }
@@ -626,6 +656,12 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .sel .handle::before { inset: calc(-16px * var(--inv, 1)); }
   .ctx { left: 8px !important; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto !important; border-radius: 18px; }
   .ctx button { height: 48px; font-size: var(--fs-body); }
+  .ctx { max-height: calc(100dvh - 72px); }
+  .w-field .input, .w-pct .input { height: 44px; font-size: 16px; } /* 16px: phones don't zoom in on it */
+  .w-pct .input { width: 72px; }
+  .w-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px 44px; }
+  .w-bar .icon-btn { width: 44px; height: 44px; margin-top: 0; }
+  .w-fields .btn-line { height: 44px; }
   .pick { width: 100%; max-width: 560px; }
 
   .dl {

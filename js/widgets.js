@@ -168,7 +168,7 @@ function number(ctx, wd, e) {
   const { w, h, pad, font, ink, labelSize } = e;
   const maxW = w - pad * 2;
   const lab = wrapLabel(ctx, font, 500, wd.label, labelSize, maxW, 2);
-  const labGap = lab.h ? labelSize * 0.6 : 0;
+  const labGap = lab.h ? labelSize * 0.8 : 0;
   const room = h - pad * 2 - lab.h - labGap;
   const value = wd.value.trim(), change = wd.change.trim();
   const capK = capOf(ctx, font, 600, 100) / 100;
@@ -176,7 +176,7 @@ function number(ctx, wd, e) {
   const sizeIn = (rw, rh) => sizeFor(ctx, font, 600, [value || ' '], Math.min(top, rh / capK), rw, 8);
   let size, p = null, beside = false;
   if (change) {
-    p = changePill(ctx, font, change, clamp(labelSize, 18, 48), maxW);
+    p = changePill(ctx, font, change, labelSize * 1.12, maxW);
     const gap = labelSize * 0.7;
     const one = maxW - p.w - gap > 20 ? sizeIn(maxW - p.w - gap, room) : 0;
     const two = sizeIn(maxW, Math.max(10, room - p.h - gap));

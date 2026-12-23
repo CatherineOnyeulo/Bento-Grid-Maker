@@ -85,6 +85,7 @@
       </div>
       <div class="stage-meta">
         <span class="size-label mono" id="sizeLabel">4:5 · 1080 × 1350</span>
+        <button class="btn btn-secondary add-btn" id="addBtn" type="button" aria-haspopup="menu"><i data-icon="plus" data-size="16" data-stroke="2"></i><span>Add</span></button>
         <button class="btn btn-secondary phone-only" id="shuffleBtn2" type="button"><i data-icon="shuffle" class="spin-icon"></i><span>Shuffle</span></button>
         <span class="hint desk-only" id="stageHint">Click a box to edit it · drag to swap · right-click for more</span>
       </div>
@@ -269,6 +270,11 @@
         <button class="icon-btn" type="button" id="boxClose" aria-label="Done" title="Done (Esc)"><i data-icon="x" data-size="16"></i></button>
       </div>
     </div>
+    <div class="block" id="widgetBlock" data-for="widget" data-spot="pictures text background">
+      <h3 class="block-title" id="widgetTitle">Numbers and words</h3>
+      <div class="w-fields" id="widgetFields"></div>
+    </div>
+
     <div class="block" data-spot="layout">
       <div class="row-head"><h3 class="block-title">Size</h3><button class="link-btn" type="button" id="sizeReset">Let the layout decide</button></div>
       <div class="two-steppers">
@@ -328,7 +334,12 @@
       <div id="boxFill"></div>
     </div>
 
-    <div class="block" data-spot="text">
+    <div class="block" data-for="widget" data-spot="background">
+      <h3 class="block-title">Colours</h3>
+      <div class="color-stack" id="widgetColors"></div>
+    </div>
+
+    <div class="block" data-for="media text" data-spot="text">
       <div class="row-head"><h3 class="block-title" id="layersTitle">Text</h3><button class="btn btn-line btn-sm" type="button" id="layerAdd"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add text</span></button></div>
       <div class="ctl-row" id="scrimRow">
         <div class="ctl-label"><span>Shade behind text</span><small>keeps captions readable</small></div>
