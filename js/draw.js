@@ -2,6 +2,7 @@
 import { geometry, boardBoxes } from './layout.js';
 import { mix, luminance, mulberry32, clamp, hexToRgb, easeGlide, bezier } from './util.js';
 import { fontString, ensureFont } from './fonts.js';
+import { drawWidget } from './widgets.js';
 
 /* ================= timing ================= */
 export const INTRO_DUR = 560;
@@ -505,6 +506,7 @@ export function drawBoxContent(ctx, S, box, w, h, assets, colors, { t = 0, still
     ctx.fillRect(0, 0, w, h);
     autoInk = inkOn(fill);
   }
+  if (box.type === 'widget') { drawWidget(ctx, S, box, w, h, assets, autoInk, small); return null; }
   const lay = layoutText(ctx, box, w, h, S.font, autoInk);
   if (box.type === 'media' && box.scrim && lay.lines.length) {
     const ys = lay.lines.map((l) => l.y);

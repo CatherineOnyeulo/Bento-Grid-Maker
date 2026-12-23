@@ -1,5 +1,6 @@
 // Everything is saved in this browser only: the board in localStorage, picture and video files in IndexedDB.
 import { clamp, isHex, uid } from './util.js';
+import { cleanWidget, widgetById } from './widgetdata.js';
 
 const KEY = 'bento:v2';
 const OLD_KEY = 'bento:v1';
@@ -19,6 +20,7 @@ export const BG_TYPES = ['color', 'gradient', 'pattern', 'image'];
 export const PATTERNS = ['dots', 'grid', 'lines', 'checks', 'waves', 'plus'];
 export const MEDIA_MOTIONS = ['none', 'zoom', 'pan', 'float', 'pulse'];
 export const TEXT_MOTIONS = ['none', 'marquee', 'typewriter', 'rise', 'float', 'pulse'];
+export const WIDGET_MOTIONS = ['none', 'float', 'pulse']; // the whole box moves; nothing inside it does
 export const POS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
 
 export function defaultBg() {
@@ -71,6 +73,13 @@ export function newTextBox(layers, fill = 'auto', span = [1, 1]) {
   return { id: 'b_' + uid(), type: 'text', media: [], fit: 'cover', show: { mode: 'slide', every: 2.5 }, motion: 'none', fill, scrim: false, layers, span };
 }
 
+// A stat widget: ring, number, bars, avatars or tags (see widgetdata.js).
+export function newWidgetBox(kind, over = {}) {
+  const def = widgetById(kind);
+  const b = newTextBox([], 'auto', def.span.slice());
+  return { ...b, type: 'widget', widget: { kind, accent: null, ink: null, ...def.make(), ...over } };
+}
+
 const pick = (v, list, d) => (list.includes(v) ? v : d);
 const colorOrNull = (v) => (isHex(v) ? v.toUpperCase() : null);
 
@@ -93,14 +102,14 @@ function cleanLayer(l) {
 
 function cleanBox(b, libIds) {
   if (!b || typeof b !== 'object' || !b.id) return null;
-  const type = b.type === 'text' ? 'text' : 'media';
+  const type = b.type === 'text' || b.type === 'widget' ? b.type : 'media';
   const out = {
     id: String(b.id),
     type,
     media: (Array.isArray(b.media) ? b.media : []).filter((m) => libIds.has(m)),
     fit: b.fit === 'contain' ? 'contain' : 'cover',
     show: { mode: pick(b.show?.mode, ['slide', 'fade', 'scroll'], 'slide'), every: clamp(+b.show?.every || 2.5, 1, 8) },
-    motion: pick(b.motion, type === 'text' ? TEXT_MOTIONS : MEDIA_MOTIONS, 'none'),
+    motion: pick(b.motion, type === 'text' ? TEXT_MOTIONS : type === 'widget' ? WIDGET_MOTIONS : MEDIA_MOTIONS, 'none'),
     fill: b.fill === null ? null : b.fill === 'auto' || b.fill === undefined ? 'auto' : colorOrNull(b.fill) || 'auto',
     scrim: !!b.scrim,
     layers: (Array.isArray(b.layers) ? b.layers : []).slice(0, 8).map(cleanLayer),
@@ -115,6 +124,12 @@ function cleanBox(b, libIds) {
     if (Object.keys(crop).length) out.crop = crop;
   }
   if (Array.isArray(b.span)) out.span = [clamp(+b.span[0] || 1, 1, 6), clamp(+b.span[1] || 1, 1, 10)];
+  if (type === 'widget') {
+    out.widget = cleanWidget(b.widget, libIds);
+    if (!out.widget) return null;
+    out.media = [];
+    out.layers = [];
+  }
   if (type === 'media' && !out.media.length) return null;
   return out;
 }

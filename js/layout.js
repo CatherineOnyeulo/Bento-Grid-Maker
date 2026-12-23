@@ -62,7 +62,7 @@ function aspectOf(S, box) {
 }
 
 function want(S, box, i, C, R, rnd, first) {
-  if (box.type === 'text') return (box.span || [Math.min(2, C), 1]).slice();
+  if (box.type !== 'media') return (box.span || [Math.min(2, C), 1]).slice();
   const a = aspectOf(S, box);
   const fit = () => (a < 0.8 ? [1, 2] : a > 1.3 ? [2, 1] : i === first ? [2, 2] : [1, 1]);
   switch (S.layout) {
@@ -91,7 +91,7 @@ function anchorFor(layout, C, R) {
 }
 
 function shape(S, box) {
-  if (box.type === 'text') { const s = box.span || [2, 1]; return s[0] > s[1] ? 'wide' : s[1] > s[0] ? 'tall' : 'square'; }
+  if (box.type !== 'media') { const s = box.span || [2, 1]; return s[0] > s[1] ? 'wide' : s[1] > s[0] ? 'tall' : 'square'; }
   const a = aspectOf(S, box);
   return a < 0.8 ? 'tall' : a > 1.3 ? 'wide' : 'square';
 }
@@ -110,7 +110,7 @@ function grow(S, spans, boxes, fixed, budget, C, R, start, cap) {
       const [w, h] = s[i];
       const kind = shape(S, box);
       const tryW = kind === 'wide' ? true : kind === 'tall' ? false : w <= h;
-      const maxH = box.type === 'text' ? Math.max(2, (box.span || [1, 1])[1]) : R;
+      const maxH = box.type !== 'media' ? Math.max(2, (box.span || [1, 1])[1]) : R;
       const opts = tryW ? [[w + 1, h], [w, h + 1]] : [[w, h + 1], [w + 1, h]];
       for (const [nw, nh] of opts) {
         const cost = nw * nh - w * h;

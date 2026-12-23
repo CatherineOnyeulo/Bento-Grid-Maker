@@ -46,6 +46,7 @@ export function ensureFont(id, weight = 400, italic = false) {
 export function fontsFor(S) {
   const out = [];
   for (const b of S.boxes) for (const l of b.layers) out.push([l.font || S.font, l.weight, l.italic]);
+  if (S.boxes.some((b) => b.type === 'widget')) out.push([S.font, 500, false], [S.font, 600, false]);
   return out;
 }
 

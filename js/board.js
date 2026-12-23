@@ -3,6 +3,7 @@
 // and right-clicked (or long-pressed) for a menu.
 import { geometry, boardBoxes, emptyCells } from './layout.js';
 import { drawBackground, drawBoxContent, boardInk, introAt, introLength, assembleFrom, boxMotionAt, boxIsLive, placeMedia, cropOf, slideState } from './draw.js';
+import { describeWidget } from './widgetdata.js';
 import { easeGlide, reducedMotion, clamp } from './util.js';
 
 const GLIDE_MS = 460;
@@ -187,7 +188,7 @@ export class Board {
       b.idx = i;
       b.key = '';
       b.el.style.borderRadius = `${g.radius}px`;
-      const what = box.type === 'text' ? `Text: ${box.layers.map((l) => l.text).join(' / ').slice(0, 80) || 'empty'}` : `${box.media.length > 1 ? `Slideshow of ${box.media.length}` : 'Picture'}`;
+      const what = box.type === 'widget' ? describeWidget(box.widget) : box.type === 'text' ? `Text: ${box.layers.map((l) => l.text).join(' / ').slice(0, 80) || 'empty'}` : `${box.media.length > 1 ? `Slideshow of ${box.media.length}` : 'Picture'}`;
       b.el.setAttribute('aria-label', `${what}. Box ${i + 1} of ${list.length}. Arrow keys swap it with a neighbour. Delete removes it.`);
     });
     this.count = list.length;
@@ -215,7 +216,7 @@ export class Board {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'cell-add';
-      el.setAttribute('aria-label', 'Empty cell: add a picture or text here');
+      el.setAttribute('aria-label', 'Empty cell: add a picture, widget or text here');
       el.style.cssText = `transform:translate(${rect.x}px,${rect.y}px);width:${rect.w}px;height:${rect.h}px;border-radius:${this.g.radius}px`;
       el.innerHTML = '<span aria-hidden="true">+</span>';
       el.addEventListener('click', (e) => this.onEmpty(c, r, e.clientX, e.clientY));
