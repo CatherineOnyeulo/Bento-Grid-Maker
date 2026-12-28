@@ -2,7 +2,7 @@
 // Boxes glide between places, can be dragged onto each other to swap, resized with snapping handles,
 // and right-clicked (or long-pressed) for a menu.
 import { geometry, boardBoxes, emptyCells } from './layout.js';
-import { drawBackground, drawBoxContent, boardInk, introAt, introLength, assembleFrom, boxMotionAt, boxIsLive, placeMedia, cropOf, slideState } from './draw.js';
+import { drawBackground, drawBoxContent, boardInk, introAt, introLength, assembleFrom, boxMotionAt, boxIsLive, placeMedia, cropOf, slideState, isMark } from './draw.js';
 import { easeGlide, reducedMotion, clamp } from './util.js';
 
 const GLIDE_MS = 460;
@@ -221,7 +221,7 @@ export class Board {
       b.idx = i;
       b.key = '';
       b.el.style.borderRadius = `${g.radius}px`;
-      const logo = box.type === 'media' && this.assets.get(box.media[0])?.role;
+      const logo = box.type === 'media' && isMark(this.assets.get(box.media[0]));
       const what = logo ? 'Logo' : box.swatches ? 'Your brand colours' : box.type === 'text' && !box.layers.length ? 'Colour box' : box.type === 'text' ? `Text: ${box.layers.map((l) => l.text).join(' / ').slice(0, 80) || 'empty'}` : `${box.media.length > 1 ? `Slideshow of ${box.media.length}` : 'Picture'}`;
       b.el.setAttribute('aria-label', `${what}. Box ${i + 1} of ${list.length}. Arrow keys swap it with a neighbour. Delete removes it.`);
     });

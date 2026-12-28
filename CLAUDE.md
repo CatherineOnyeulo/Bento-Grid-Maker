@@ -33,7 +33,9 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Right-click (long-press on touch) for: Edit, Replace, Add to this box, Reset size, Delete. The Delete key works too.
 - Replace a picture or video from the library, the samples or the device.
 - One box can hold several pictures/videos, shown as a slideshow (slide, fade or scroll).
-- Fill or fit the picture in its box.
+- A picture can fill its box, show whole, or stand **on a colour** with space around it (slider). Ordinary pictures on a colour get round corners.
+- See-through pictures go on a colour by themselves, and the empty space round them is cut off.
+- **Take out the background:** offered when a picture stands on one plain colour. It works in from the edges, so a white label on a product stays. The original is kept, so it can be switched back.
 - Choose which part of a picture shows: double-click the box (or "Move the picture") and drag it; scroll or the Zoom slider to zoom. The cropped-off part shows faintly while moving. Each picture in a slideshow keeps its own position.
 
 **Text** (lives in grid boxes, like pictures)
@@ -50,6 +52,7 @@ Designers, creators, makers and small businesses who want to show several pieces
 - These make ready-made boxes: logo, icon, logo on light, your colours, one colour. Add one at a time or as a set; they move, resize and delete like any other box.
 - A plain background behind the logo is taken out by itself, with a switch to bring it back.
 - The logo turns white or dark by itself where its own colours would get lost; each logo box can also be set to its own colours, white or dark, and has a "Space around" slider.
+- "Put them behind my pictures" puts the brand colours behind every picture that stands on a colour or is see-through.
 - Changing a brand colour changes it everywhere it is used on the board.
 
 **Board**
@@ -87,10 +90,14 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 
 ## Decisions (settled with the owner)
 
+2026-12-28, seventh round (picture backgrounds):
+- **The colour behind a picture comes from the brand kit:** one the picture stands out on, shared out across the board. Without a kit it is a soft tint of the picture.
+- **Backgrounds are only taken out when asked,** and only plain ones; photos of real scenes are left alone.
+- Pictures stay inside their box. Nothing overlaps the grid.
+
 2026-12-28, sixth round (brand kit):
 - **The brand kit is its own tool, "Brand".** One kit per board, saved in the browser. The logo files stay out of the picture library.
 - **Logo, colour and text boxes never take the "one big picture" place** in a designed layout.
-- **Next:** brand-colour backgrounds with space around see-through pictures.
 
 2026-12-28, fifth round (boards should look designed, not like a collage; from the owner's brand-presentation references):
 - **All three designed layouts are built: Rows, Staggered, Showcase.** They come first in the Layout panel; new boards start on Rows.

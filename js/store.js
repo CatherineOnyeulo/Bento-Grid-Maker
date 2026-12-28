@@ -203,7 +203,7 @@ export function sanitize(s) {
 
   out.library = (Array.isArray(s.library) ? s.library : [])
     .filter((m) => m && m.id && (m.kind === 'image' || m.kind === 'video'))
-    .map((m) => ({ id: String(m.id), kind: m.kind, w: +m.w || 1, h: +m.h || 1, name: String(m.name || 'Untitled').slice(0, 60), dur: +m.dur || 0, sample: !!m.sample, ...(['logo', 'icon', 'whole'].includes(m.role) ? { role: m.role, pair: m.pair ? String(m.pair) : null } : {}) }));
+    .map((m) => ({ id: String(m.id), kind: m.kind, w: +m.w || 1, h: +m.h || 1, name: String(m.name || 'Untitled').slice(0, 60), dur: +m.dur || 0, sample: !!m.sample, ...(['logo', 'icon', 'whole', 'cut'].includes(m.role) ? { role: m.role, pair: m.pair ? String(m.pair) : null } : {}) }));
   const libIds = new Set(out.library.map((m) => m.id));
   const brand = s.brand && typeof s.brand === 'object' ? s.brand : {};
   out.brand = {

@@ -11,7 +11,7 @@ function load(url) {
 const toBlob = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('unreadable'))), 'image/png'));
 
 // Cuts empty space off the edges, so "space around" means the same for every logo.
-async function trimmed(c) {
+export async function trimmed(c) {
   const { width: w, height: h } = c;
   const d = c.getContext('2d').getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;

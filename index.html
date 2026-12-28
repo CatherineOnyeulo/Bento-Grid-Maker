@@ -159,6 +159,7 @@
       <div class="row-head"><h3 class="block-title">Colours</h3><button class="link-btn" type="button" id="brandFromPics">Take from my logo</button></div>
       <ul class="brand-colors" id="brandColors" aria-label="Brand colours"></ul>
       <p class="note" id="brandColorNote"></p>
+      <button class="btn btn-line btn-sm" type="button" id="brandBehind"><i data-icon="palette" data-size="14"></i><span>Put them behind my pictures</span></button>
     </div>
     <div class="block" id="brandMake">
       <div class="row-head"><h3 class="block-title">Brand boxes</h3><button class="btn btn-line btn-sm" type="button" id="brandSet"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add a set</span></button></div>
@@ -333,9 +334,14 @@
     <div class="block" data-for="media" data-spot="pictures">
       <div class="row-head"><h3 class="block-title" id="mediaTitle">Picture</h3><button class="btn btn-line btn-sm" type="button" id="mediaAdd"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add to slideshow</span></button></div>
       <ul class="media-strip" id="mediaStrip"></ul>
-      <div class="seg seg-2" id="fitSeg" role="group" aria-label="How the picture sits">
-        <button type="button" data-fit="cover">Fill the box</button>
-        <button type="button" data-fit="contain">Show all of it</button>
+      <div class="seg seg-3" id="fitSeg" role="group" aria-label="How the picture sits">
+        <button type="button" data-fit="cover">Fill</button>
+        <button type="button" data-fit="contain">Show all</button>
+        <button type="button" data-fit="color">On a colour</button>
+      </div>
+      <div class="ctl-row" id="cutCtl" data-keep-adjust>
+        <div class="ctl-label"><span>Take out the background</span><small>the plain colour behind it</small></div>
+        <button type="button" class="switch" role="switch" id="cutOn" aria-checked="false" aria-label="Take out the picture’s background"><span></span></button>
       </div>
       <div class="crop-ctl" id="cropCtl" data-keep-adjust>
         <div class="row-head"><span class="mini-label" id="cropLabel">Which part shows</span><button class="link-btn" type="button" id="cropReset">Centre it</button></div>

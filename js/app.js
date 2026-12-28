@@ -4,16 +4,17 @@ import {
   getPref, setPref, putBlob, getBlob, allBlobKeys, delBlob, newMediaBox, newTextBox, newLayer,
 } from './store.js';
 import { computePlacement, geometry, boardBoxes, signature, LAYOUT_INFO, overlap } from './layout.js';
+import { inspect, trimClear, cutOut } from './cutout.js';
 import { readLogo, kitColors, brandBoxes, BRAND_SET } from './brand.js';
 import { DESIGNED, isDesigned, designedValid, designLimits, rowsAndCols, MIN } from './designed.js';
 import { Board } from './board.js';
-import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP } from './draw.js';
+import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP, isMark } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
 import { TEXT_STYLES, styleById } from './textstyles.js';
 import { paletteFrom, suggestions, matches } from './palette.js';
 import { drawSample, SAMPLE_NAMES } from './samples.js';
 import { exportStill, exportGif, exportVideo, canScale, GIF_SIZES, VIDEO_SIZES, dimsFor, suggestedLength, hasMovement, videoType, videoExt } from './export.js';
-import { uid, debounce, mulberry32, shuffled, reducedMotion, onReducedMotionChange, sleep, isHex } from './util.js';
+import { uid, debounce, mulberry32, shuffled, reducedMotion, onReducedMotionChange, sleep, isHex, mix, hexToRgb } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -30,6 +31,7 @@ const NEUTRALS = ['#FFFFFF', '#F7F4EE', '#EDE9E2', '#D8CFC2', '#8A8F98', '#2B2B2
 const MOTION_NAMES = { none: 'None', zoom: 'Slow zoom', pan: 'Pan', float: 'Float', pulse: 'Pulse', marquee: 'Marquee', typewriter: 'Typewriter', rise: 'Rise in' };
 const getBox = (id = selected) => S.boxes.find((b) => b.id === id) || null;
 const pictures = () => S.library.filter((m) => !m.role); // the logo files have their own place, in Brand
+const wholeOf = (id) => { const m = libItem(id); return m?.role === 'cut' ? m.pair : id; }; // a cut-out counts as its picture
 const libItem = (id) => S.library.find((m) => m.id === id) || null;
 
 /* ================= saving + undo ================= */
@@ -317,6 +319,7 @@ async function loadAsset(id, blob, kind) {
   try { await img.decode(); } catch (e) { /* already loaded */ }
   const a = { kind: 'image', img, url, w: img.naturalWidth, h: img.naturalHeight };
   a.small = smallCopy(img, a.w, a.h);
+  try { Object.assign(a, inspect(a.small)); } catch (e) { /* treated as an ordinary picture */ }
   assets.set(id, a);
   return a;
 }
@@ -336,6 +339,60 @@ async function normalize(file) {
     const blob = await new Promise((r) => c.toBlob(r, type, 0.92));
     return { blob, w: c.width, h: c.height };
   } finally { URL.revokeObjectURL(url); }
+}
+
+// See-through pictures lose the empty space round them.
+async function tidy(pic) {
+  if (pic.blob.type === 'image/jpeg') return pic;
+  const url = URL.createObjectURL(pic.blob);
+  try { return inspect(await loadImg(url)).clear ? await trimClear(pic.blob) : pic; } catch (e) { return pic; } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- pictures on a colour ---------- */
+const PAD = 0.12;
+const apart = (a, b) => { const A = hexToRgb(a), B = hexToRgb(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+// A brand colour the picture stands out on, used least so far; without a kit, a soft tint of the picture.
+function colorBehind(b) {
+  const id = b.media[0];
+  const own = paletteFor([id]);
+  if (!S.brand.colors.length) return own[0] ? mix(own[0], '#F7F4EE', 0.72) : '#E4E1DA';
+  const used = (c) => S.boxes.filter((x) => x !== b && x.fill === c).length;
+  const lost = (c) => (own[0] && apart(own[0], c) < 90 ? 3 : 0) + (own[1] && apart(own[1], c) < 60 ? 1 : 0);
+  return S.brand.colors.map((c, i) => [used(c) + lost(c) + i * 0.01, c]).sort((x, y) => x[0] - y[0])[0][1];
+}
+function putOnColor(b) {
+  b.fit = 'contain';
+  b.pad = b.pad || PAD;
+  if (!isHex(b.fill || '')) b.fill = colorBehind(b);
+}
+// See-through pictures go on a colour by themselves; the rest fill their box.
+function dress(b) { if (b.fit === 'cover' && assets.get(b.media[0])?.clear) putOnColor(b); return b; }
+const pictureBox = (id) => dress(newMediaBox([id]));
+
+async function setCut(b, i, on) {
+  const id = b.media[i], m = libItem(id);
+  if (!m) return;
+  let to = on ? S.library.find((x) => x.role === 'cut' && x.pair === id)?.id : wholeOf(id);
+  if (on && !(to && assets.has(to))) {
+    try {
+      const made = await cutOut(await fetch(assets.get(id).url).then((r) => r.blob()));
+      to = 'img_' + uid();
+      const a = await loadAsset(to, made.blob, 'image');
+      a.role = 'cut';
+      try { await putBlob(to, made.blob); } catch (e) { blobsOk = false; }
+      S.library.push({ id: to, kind: 'image', w: a.w, h: a.h, name: m.name, dur: 0, sample: false, role: 'cut', pair: id });
+    } catch (e) { toast('No plain background found in this picture'); return; }
+  }
+  const box = getBox(b.id); // undo may have replaced it meanwhile
+  if (!box || box.media[i] !== id) return;
+  box.media[i] = to;
+  if (box.crop) delete box.crop[id];
+  if (on) putOnColor(box);
+  relayout();
+  refresh('glide');
+  board.redrawAll();
+  commit();
+  updatePalette();
 }
 
 const isVideo = (f) => f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
@@ -368,7 +425,7 @@ async function addFiles(fileList, target = pendingTarget) {
       if (f.size > 400 * 1024 * 1024) { failed++; continue; }
       list.push({ blob: f, kind: 'video', name });
     } else {
-      try { list.push({ ...(await normalize(f)), kind: 'image', name }); } catch (e) { failed++; }
+      try { list.push({ ...(await tidy(await normalize(f))), kind: 'image', name }); } catch (e) { failed++; }
     }
   }
   const ids = await addToLibrary(list);
@@ -390,13 +447,13 @@ function placeNew(ids, target) {
   const first = !S.boxes.length;
   if (target && target.kind === 'replace') {
     const b = getBox(target.box);
-    if (b) b.media[target.index] = ids[0];
+    if (b) { b.media[target.index] = ids[0]; dress(b); }
   } else if (target && target.kind === 'addTo') {
     const b = getBox(target.box);
     if (b) b.media.push(...ids);
   } else if (target && target.kind === 'cell') {
     if (S.boxes.length < LIMITS.boxes) {
-      const b = newMediaBox([ids[0]]);
+      const b = pictureBox(ids[0]);
       S.boxes.push(b); S.order.push(b.id);
       setPin(b.id, [target.c, target.r, 1, 1]);
     }
@@ -409,7 +466,7 @@ function placeNew(ids, target) {
     let added = 0;
     for (const id of ids) {
       if (S.boxes.length >= LIMITS.boxes) break;
-      const b = newMediaBox([id]);
+      const b = pictureBox(id);
       S.boxes.push(b); S.order.push(b.id);
       added++;
     }
@@ -423,16 +480,16 @@ function placeNew(ids, target) {
 
 // Library tap: on the board, or off it.
 function toggleOnBoard(libId) {
-  const using = S.boxes.filter((b) => b.media.includes(libId));
+  const using = S.boxes.filter((b) => b.media.some((m) => wholeOf(m) === libId));
   if (using.length) {
     for (const b of using) {
-      b.media = b.media.filter((m) => m !== libId);
+      b.media = b.media.filter((m) => wholeOf(m) !== libId);
       if (!b.media.length) removeBoxData(b.id);
     }
     if (selected && !getBox()) select(null);
   } else {
     if (S.boxes.length >= LIMITS.boxes) { toast(`The board holds ${LIMITS.boxes} boxes. Take one off first.`); return; }
-    const b = newMediaBox([libId]);
+    const b = pictureBox(libId);
     S.boxes.push(b); S.order.push(b.id);
   }
   relayout();
@@ -461,10 +518,11 @@ function deleteBox(id) {
 function deleteLibItem(libId) {
   const m = libItem(libId);
   if (!m) return;
-  S.library = S.library.filter((x) => x.id !== libId);
+  const goes = new Set(S.library.filter((x) => x.id === libId || (x.role === 'cut' && x.pair === libId)).map((x) => x.id));
+  S.library = S.library.filter((x) => !goes.has(x.id));
   for (const b of [...S.boxes]) {
-    if (!b.media.includes(libId)) continue;
-    b.media = b.media.filter((x) => x !== libId);
+    if (!b.media.some((x) => goes.has(x))) continue;
+    b.media = b.media.filter((x) => !goes.has(x));
     if (!b.media.length) removeBoxData(b.id);
   }
   if (S.bg.imageId === libId) { S.bg.imageId = null; if (S.bg.type === 'image') S.bg.type = 'color'; }
@@ -685,7 +743,7 @@ function colorCtl({ label, get, set, auto = false, none = false }) {
     return b;
   };
   function update() {
-    const list = [...new Set([...suggestions(palette), ...NEUTRALS])];
+    const list = [...new Set([...S.brand.colors, ...suggestions(palette), ...NEUTRALS])];
     const key = list.join();
     if (key !== lastKey) {
       lastKey = key;
@@ -722,7 +780,7 @@ function mediaThumb(a, kind) {
 
 function renderLibrary() {
   const ul = $('#thumbs');
-  const used = new Set(S.boxes.flatMap((b) => b.media));
+  const used = new Set(S.boxes.flatMap((b) => b.media.map(wholeOf)));
   const existing = new Map($$('.thumb', ul).map((li) => [li.dataset.lib, li]));
   for (const m of pictures()) {
     let li = existing.get(m.id);
@@ -742,6 +800,7 @@ function renderLibrary() {
     }
     existing.delete(m.id);
     const on = used.has(m.id);
+    li.classList.toggle('clear', !!assets.get(m.id)?.clear);
     li.classList.toggle('off', !on);
     li.setAttribute('aria-label', `${m.name}, ${on ? 'on the board. Tap to take it off' : 'not on the board. Tap to add it'}`);
     ul.append(li);
@@ -803,7 +862,7 @@ let layoutKey = '';
 function renderLayouts() {
   const grid = $('#layoutGrid');
   $('#layoutName').textContent = LAYOUT_INFO[S.layout];
-  const key = JSON.stringify([S.boxes.map((b) => [b.id, b.type, b.media[0], b.span]), S.order, S.cols, S.rows, S.dcols, S.drows, S.aspect, S.gap, S.radius, S.seed]);
+  const key = JSON.stringify([S.boxes.map((b) => [b.id, b.type, b.media[0], b.span, b.fit, b.pad, b.fill]), S.brand.colors, S.order, S.cols, S.rows, S.dcols, S.drows, S.aspect, S.gap, S.radius, S.seed]);
   if (key !== layoutKey) {
     layoutKey = key;
     grid.replaceChildren();
@@ -1044,7 +1103,8 @@ function boxControls() {
   const fillCtl = colorCtl({ label: 'Box fill', get: () => getBox()?.fill ?? null, set: (v) => { const b = getBox(); if (b) b.fill = v; }, auto: true, none: true });
   const behindCtl = colorCtl({ label: 'Colour around the picture', get: () => getBox()?.fill ?? null, set: (v) => { const b = getBox(); if (b) b.fill = v; }, auto: true, none: true });
   fillCtl.onChange(() => board.refresh());
-  behindCtl.onChange(() => board.refresh());
+  const brandSoon = debounce(renderBrand, 120);
+  behindCtl.onChange(() => { board.refresh(); brandSoon(); });
   $('#boxFill').append(fillCtl.el);
   $('#containFill').append(behindCtl.el);
   const chips = $('#boxStyleChips');
@@ -1082,13 +1142,17 @@ function renderBox(rebuild = false) {
   const c = boxControls();
   const isText = b.type === 'text';
   const kinds = b.media.map((id) => libItem(id)?.kind);
-  const isLogo = !isText && !!libItem(b.media[0])?.role;
+  const isLogo = !isText && isMark(libItem(b.media[0]));
   $('#hBox').textContent = isLogo ? 'Logo box' : isText && !b.layers.length ? (b.swatches ? 'Your colours' : 'Colour box') : isText ? 'Text box' : b.media.length > 1 ? `Slideshow · ${b.media.length}` : kinds[0] === 'video' ? 'Video box' : 'Picture box';
   $$('.panel[data-panel="box"] [data-for]').forEach((el) => (el.hidden = el.dataset.for !== b.type));
   renderBoxSize();
 
   if (!isText) {
-    $('#padCtl').hidden = b.fit !== 'contain';
+    const onColor = b.fit === 'contain' && b.pad > 0;
+    const ci = cropIndexFor(b), cid = b.media[ci], cutNow = libItem(cid)?.role === 'cut';
+    $('#cutCtl').hidden = isLogo || !(cutNow || assets.get(cid)?.plain);
+    $('#cutOn').setAttribute('aria-checked', String(cutNow));
+    $('#padCtl').hidden = !(isLogo || onColor);
     const pr = $('#padRange'); pr.value = Math.round((b.pad || 0) * 100); setFill(pr); $('#padVal').textContent = `${Math.round((b.pad || 0) * 100)}%`;
     $('#tintCtl').hidden = !isLogo;
     const tint = b.tint === null ? 'own' : b.tint === 'auto' ? 'auto' : b.tint === '#FFFFFF' ? 'white' : 'dark';
@@ -1098,7 +1162,7 @@ function renderBox(rebuild = false) {
     strip.replaceChildren(...b.media.map((id, i) => {
       const li = document.createElement('li');
       li.append(mediaThumb(assets.get(id), libItem(id)?.kind));
-      li.classList.toggle('logo', !!libItem(id)?.role);
+      li.classList.toggle('logo', !!assets.get(id)?.clear || isMark(libItem(id)));
       const acts = document.createElement('div');
       acts.className = 'mini-acts';
       acts.innerHTML = `<button type="button" data-a="mv" aria-label="Move this picture in the box" title="Move in box">${svg('move', 13, 2)}</button><button type="button" data-a="rep" aria-label="Replace this one" title="Replace">${svg('refresh', 13, 2)}</button>${b.media.length > 1 ? `<button type="button" data-a="rm" aria-label="Take this one out" title="Take out">${svg('x', 13, 2.25)}</button>` : ''}`;
@@ -1110,7 +1174,9 @@ function renderBox(rebuild = false) {
       li.append(acts);
       return li;
     }));
-    $$('#fitSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.fit === b.fit)));
+    $$('#fitSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.fit === (onColor && !isLogo ? 'color' : b.fit))));
+    $('#fitSeg [data-fit="color"]').hidden = isLogo;
+    $('#fitSeg').className = `seg ${isLogo ? 'seg-2' : 'seg-3'}`;
     renderCrop();
     c.behindCtl.el.hidden = b.fit !== 'contain';
     c.behindCtl.update();
@@ -1222,7 +1288,7 @@ function addLayer() {
   const caption = b.type === 'media' && !b.layers.length;
   const l = newLayer(caption ? { text: 'Caption', size: 34, weight: 600, pos: 'bl' } : { text: 'New text', size: 36, pos: b.layers.length ? 'bl' : 'tl' });
   b.layers.push(l);
-  if (caption) b.scrim = true;
+  if (caption) b.scrim = !(b.fit === 'contain' && b.pad); // on a plain colour the words read without a shade
   focusLayer = l.id;
   board.refresh();
   commit();
@@ -1471,6 +1537,8 @@ function addBrandBoxes(keys) {
   brandChanged();
   toast(add.length < made.length ? `Only ${add.length} fitted. The board holds ${LIMITS.boxes} boxes.` : `${add.length > 1 ? `${add.length} boxes` : made[0].label} added`, { label: 'Undo', run: undo });
 }
+// Pictures that stand on a colour, or could because they are see-through.
+const behindBoxes = () => S.boxes.filter((b) => b.type === 'media' && !isMark(libItem(b.media[0])) && ((b.fit === 'contain' && b.pad > 0) || assets.get(b.media[0])?.clear));
 function renderBrand() {
   const br = S.brand;
   for (const slot of ['logo', 'icon']) {
@@ -1527,6 +1595,7 @@ function renderBrand() {
   $('#brandFromPics').hidden = !(br.logo || pictures().some((m) => m.kind === 'image'));
   $('#brandFromPics').textContent = br.logo ? 'Take from my logo' : 'Take from my pictures';
 
+  $('#brandBehind').hidden = !br.colors.length || !behindBoxes().some((b) => !b.pad || !br.colors.includes(b.fill));
   const made = brandBoxes(S);
   $('#brandMake').hidden = !made.length;
   $('#brandHint').hidden = !!made.length;
@@ -1577,7 +1646,14 @@ function bindBrand() {
   $('#brandSet').addEventListener('click', () => addBrandBoxes(BRAND_SET));
   const pr = $('#padRange');
   pr.addEventListener('input', () => { const b = getBox(); if (!b) return; b.pad = +pr.value / 100; setFill(pr); $('#padVal').textContent = `${pr.value}%`; board.refresh(); board.redrawAll(); });
-  pr.addEventListener('change', () => commit());
+  pr.addEventListener('change', () => { commit(); renderBox(); });
+  $('#brandBehind').addEventListener('click', () => {
+    const on = behindBoxes();
+    for (const b of on) b.fill = null;
+    for (const b of on) { b.fill = 'auto'; putOnColor(b); }
+    brandChanged();
+    toast(`${on.length} ${on.length > 1 ? 'pictures' : 'picture'} on your colours`, { label: 'Undo', run: undo });
+  });
   $$('#tintSeg button').forEach((t) => t.addEventListener('click', () => {
     const b = getBox();
     if (!b) return;
@@ -1620,11 +1696,11 @@ function openPicker(target) {
   pick.showModal();
 }
 function useLibFor(libId, target) {
-  if (target.kind === 'replace') { const b = getBox(target.box); if (b) b.media[target.index] = libId; }
+  if (target.kind === 'replace') { const b = getBox(target.box); if (b) { b.media[target.index] = libId; dress(b); } }
   else if (target.kind === 'addTo') { const b = getBox(target.box); if (b && !b.media.includes(libId)) b.media.push(libId); }
   else if (target.kind === 'cell') {
     if (S.boxes.length >= LIMITS.boxes) return;
-    const b = newMediaBox([libId]);
+    const b = pictureBox(libId);
     S.boxes.push(b); S.order.push(b.id);
     setPin(b.id, [target.c, target.r, 1, 1]);
   } else if (target.kind === 'bg') {
@@ -1644,7 +1720,7 @@ function paletteFor(ids) {
   try { return paletteFrom(entries); } catch (e) { return []; }
 }
 const updatePalette = debounce(() => {
-  const used = [...new Set(S.boxes.flatMap((b) => b.media))].filter((id) => !libItem(id)?.role);
+  const used = [...new Set(S.boxes.flatMap((b) => b.media))].filter((id) => !isMark(libItem(id)));
   palette = [...new Set([...S.brand.colors, ...paletteFor(used.length ? used : pictures().map((m) => m.id))])].slice(0, 9);
   renderBackground();
   if (selected) renderBox();
@@ -1997,7 +2073,20 @@ function bind() {
     if (!mq.matches) setTab('box');
     spotlight('motion');
   });
-  $$('#fitSeg button').forEach((b) => b.addEventListener('click', () => { const bx = getBox(); if (!bx) return; bx.fit = b.dataset.fit; board.refresh(); commit(); renderBox(); }));
+  $$('#fitSeg button').forEach((b) => b.addEventListener('click', () => { const bx = getBox(); if (!bx) return; 
+    if (b.dataset.fit === 'color') putOnColor(bx);
+    else { bx.fit = b.dataset.fit; if (!isMark(libItem(bx.media[0]))) bx.pad = 0; }
+    board.refresh(); board.redrawAll(); commit(); renderBox(); renderLayouts(); renderBrand(); }));
+  $('#cutOn').addEventListener('click', async () => {
+    const bx = getBox(), sw = $('#cutOn');
+    if (!bx || sw.disabled) return;
+    const on = sw.getAttribute('aria-checked') !== 'true';
+    sw.disabled = true; sw.setAttribute('aria-checked', String(on)); // answers at once, then does the work
+    await new Promise((r) => setTimeout(r, 30));
+    await setCut(bx, cropIndexFor(bx), on);
+    sw.disabled = false;
+    renderBox();
+  });
   $$('#showSeg button').forEach((b) => b.addEventListener('click', () => { const bx = getBox(); if (!bx) return; bx.show.mode = b.dataset.show; board.restartMotion(); commit(); renderBox(); }));
   const er = $('#everyRange');
   er.addEventListener('input', () => { const bx = getBox(); if (!bx) return; bx.show.every = +er.value; setFill(er); $('#everyVal').textContent = `${bx.show.every} s`; board.refresh(); });

@@ -303,8 +303,10 @@ function lostOn(a, back) {
   const lost = a.lums.filter((l) => (Math.max(l, L) + 0.05) / (Math.min(l, L) + 0.05) < 2).length;
   return lost > a.lums.length * 0.1;
 }
+// logo files, as opposed to pictures ("cut" is a picture with its background taken out)
+export const isMark = (a) => !!(a && a.role && a.role !== 'cut');
 function tinted(a, tint, back) {
-  if (!a.role || !tint || a.kind !== 'image') return null;
+  if (!isMark(a) || !tint || a.kind !== 'image') return null;
   const lost = lostOn(a, back);
   if (a.solid || (tint === 'auto' && !lost)) return null;
   const hex = tint === 'auto' ? (luminance(back) < 0.36 ? '#FFFFFF' : '#141516') : tint;
@@ -323,7 +325,7 @@ function tinted(a, tint, back) {
   return a.tints.get(hex);
 }
 
-function drawOne(ctx, a, w, h, fit, m, small, crop, box, back) {
+function drawOne(ctx, a, w, h, fit, m, small, crop, box, back, round) {
   if (!a) return;
   const src = a.kind === 'video' ? a.el : tinted(a, box.tint, back) || (small && a.small) || a.img;
   if (!src) return;
@@ -332,6 +334,8 @@ function drawOne(ctx, a, w, h, fit, m, small, crop, box, back) {
   ctx.save();
   ctx.translate(w / 2 + m.ix + ox, h / 2 + m.iy + oy);
   ctx.scale(m.iz, m.iz);
+  // an ordinary picture standing on a colour gets round corners, like the boxes
+  if (round && fit === 'contain' && box.pad && !a.clear && !isMark(a)) { roundRectPath(ctx, -dw / 2, -dh / 2, dw, dh, Math.min(round, dw / 2, dh / 2)); ctx.clip(); }
   ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
@@ -522,24 +526,25 @@ export function drawBoxContent(ctx, S, box, w, h, assets, colors, { t = 0, still
   let autoInk = colors.ink;
   const back = fill || bgAverage(S.bg);
   if (box.type === 'media') {
-    if (box.fit === 'contain' && fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w, h); }
+    const round = S.radius * 0.6;
+    if (fill && (box.fit === 'contain' || box.media.some((id) => assets.get(id)?.clear))) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w, h); }
     const m = mediaMotion(box, t, w, h, still || instant);
     const st = showIndex != null ? { k: showIndex, next: showIndex, p: 0 } : slideState(box, t, still, instant);
     const cur = assets.get(box.media[st.k]);
     const nxt = assets.get(box.media[st.next]);
     const cc = cropOf(box, box.media[st.k]), cn = cropOf(box, box.media[st.next]);
-    if (!st.p) drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back);
+    if (!st.p) drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back, round);
     else if (box.show.mode === 'fade') {
-      drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back);
-      ctx.save(); ctx.globalAlpha = st.p; drawOne(ctx, nxt, w, h, box.fit, m, small, cn, box, back); ctx.restore();
+      drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back, round);
+      ctx.save(); ctx.globalAlpha = st.p; drawOne(ctx, nxt, w, h, box.fit, m, small, cn, box, back, round); ctx.restore();
     } else {
       const vertical = box.show.mode === 'scroll';
       const ox = vertical ? 0 : -st.p * w, oy = vertical ? -st.p * h : 0;
-      ctx.save(); ctx.translate(ox, oy); drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back); ctx.restore();
-      ctx.save(); ctx.translate(ox + (vertical ? 0 : w), oy + (vertical ? h : 0)); drawOne(ctx, nxt, w, h, box.fit, m, small, cn, box, back); ctx.restore();
+      ctx.save(); ctx.translate(ox, oy); drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back, round); ctx.restore();
+      ctx.save(); ctx.translate(ox + (vertical ? 0 : w), oy + (vertical ? h : 0)); drawOne(ctx, nxt, w, h, box.fit, m, small, cn, box, back, round); ctx.restore();
     }
     if (!box.layers.length) return null;
-    autoInk = '#FFFFFF';
+    autoInk = box.fit === 'contain' && box.pad && fill && !box.scrim ? inkOn(fill) : '#FFFFFF';
   } else if (box.swatches && S.brand && S.brand.colors.length) {
     // stripes along the longer side; the edges are rounded up so no line shows between them
     const cs = S.brand.colors, n = cs.length, across = w >= h;
