@@ -112,7 +112,7 @@ const board = new Board({
   onEdit(id, layer, onBoard) {
     const b = getBox(id);
     if (!b) return;
-    if (onBoard && !mq.matches && b.layers.length) { openTypeBar(id, layer); return; }
+    if (onBoard && !mq.matches && b.layers.length) { startTyping(id, layer); return; }
     select(id);
     if (b.type === 'media' && !b.layers.length) openPicker({ kind: 'replace', box: id, index: 0 });
     else focusFirstLayer();
@@ -217,73 +217,57 @@ function focusFirstLayer() {
   if (ta) setTimeout(() => { ta.focus({ preventScroll: true }); ta.select(); }, 60);
 }
 
-/* ================= typing on the board (phones) =================
-   Double-tap text: a small bar sits just above the keyboard with the words, font, size and colour.
-   The board stays in view above it and changes as you type. */
-let typing = null; // { box, layer }
-const typeBar = $('#typeBar');
-const typeText = $('#typeText');
-const typeFont = $('#typeFont');
-const typeSize = $('#typeSize');
-const typedLayer = () => (typing && getBox(typing.box)?.layers.find((l) => l.id === typing.layer)) || null;
-let typeColor = null;
-function openTypeBar(id, layer) {
+/* ================= typing (phones) =================
+   Double-tap text: the keyboard opens on the text editor. While it is open the app fits in the space above it,
+   so the board and the editor (words, font, size, colour) are both in view. */
+const sheetText = () => { const a = document.activeElement; return !mq.matches && a && a.matches('#sheetBody .layer-text') ? a : null; };
+function startTyping(id, layer) {
   const b = getBox(id);
   const l = b.layers.find((x) => x.id === layer) || b.layers[0];
   if (selected !== id) select(id, { quiet: true });
+  activeTab = 'box';
   focusLayer = l.id;
-  typing = { box: id, layer: l.id };
-  if (!typeColor) {
-    for (const f of FONTS) { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; typeFont.append(o); }
-    typeColor = colorCtl({ label: 'Text colour', get: () => typedLayer()?.color || 'auto', set: (v) => { const x = typedLayer(); if (x) x.color = v === 'auto' || !v ? null : v; }, auto: true });
-    typeColor.onChange(() => board.refresh());
-    $('#typeColor').append(typeColor.el);
-  }
-  typeText.value = l.text;
-  typeFont.value = l.font || S.font;
-  typeSize.value = l.size;
-  setFill(typeSize);
-  $('#typeSizeVal').textContent = l.size;
-  typeColor.update();
-  typeBar.hidden = false;
-  placeTypeBar();
-  // straight away, inside the tap, or the keyboard will not open
-  typeText.focus({ preventScroll: true });
-  typeText.setSelectionRange(typeText.value.length, typeText.value.length);
-}
-function closeTypeBar() {
-  if (!typing) return;
-  typing = null;
-  typeBar.hidden = true;
-  if (typeBar.contains(document.activeElement)) document.activeElement.blur();
-  $('#stage').style.transform = '';
-  commitSoon.flush();
+  placePanels();
   renderBox();
-  renderTextPanel();
+  // straight away, inside the tap, or the keyboard will not open
+  const ta = $(`.layer[data-id="${l.id}"] .layer-text`);
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
-function placeTypeBar() {
-  if (!typing) return;
+let typingOn = false;
+const full = { w: 0, h: 0 }; // the page without a keyboard
+// Some phones hide the keyboard but keep the words selected, so look at the space left, not just the selection.
+function keyboardOpen() {
+  if (full.w !== innerWidth) { full.w = innerWidth; full.h = 0; }
+  full.h = Math.max(full.h, innerHeight);
+  return !!window.visualViewport && visualViewport.height * visualViewport.scale < full.h - 120;
+}
+function fitTyping() {
+  const ta = keyboardOpen() ? sheetText() : null;
+  const app = $('#app');
+  if (!ta && !typingOn) return;
+  const was = typingOn ? app.style.height : null;
+  typingOn = !!ta;
+  app.classList.toggle('typing', typingOn);
   const vv = window.visualViewport;
-  const bottom = vv ? vv.offsetTop + vv.height : innerHeight;
-  const top = Math.max(0, bottom - typeBar.offsetHeight);
-  typeBar.style.top = `${top}px`;
-  // lift the board if the bar would cover the box being typed in
-  const stage = $('#stage');
-  stage.style.transform = '';
-  const r = board.boxRect(typing.box);
-  if (r && r.bottom > top - 8) stage.style.transform = `translateY(${-Math.round(Math.min(r.bottom - top + 8, Math.max(0, r.top - 8)))}px)`;
+  app.style.height = ta && vv ? `${Math.round(vv.height)}px` : '';
+  app.style.transform = ta && vv && vv.offsetTop ? `translateY(${Math.round(vv.offsetTop)}px)` : '';
+  // only when the space changes, so scrolling the editor yourself is left alone
+  if (!ta || was !== app.style.height) { showCard(); clearTimeout(cardTimer); cardTimer = setTimeout(showCard, 260); }
 }
-function bindTypeBar() {
-  typeText.addEventListener('input', () => { const l = typedLayer(); if (!l) return; l.text = typeText.value; board.refresh(); commitSoon(); });
-  typeFont.addEventListener('change', () => { const l = typedLayer(); if (!l) return; l.font = typeFont.value; board.refresh(); commit(); });
-  typeSize.addEventListener('input', () => { const l = typedLayer(); if (!l) return; l.size = +typeSize.value; setFill(typeSize); $('#typeSizeVal').textContent = l.size; board.refresh(); commitSoon(); });
-  // tapping a button keeps the keyboard open
-  typeBar.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-  $('#typeDone').addEventListener('click', closeTypeBar);
-  document.addEventListener('pointerdown', (e) => { if (typing && !typeBar.contains(e.target)) closeTypeBar(); }, true);
-  typeBar.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeTypeBar(); } });
-  if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, placeTypeBar);
-  window.addEventListener('resize', placeTypeBar);
+let cardTimer;
+function showCard() {
+  const card = sheetText()?.closest('.layer') || $('.layer.focus');
+  const body = $('#sheetBody');
+  if (!mq.matches && card && card.getClientRects().length) body.scrollTo({ top: body.scrollTop + card.getBoundingClientRect().top - body.getBoundingClientRect().top - 8, behavior: 'instant' });
+}
+function bindTyping() {
+  document.addEventListener('focusin', () => { if (sheetText()) { closeTip(); fitTyping(); } });
+  document.addEventListener('focusout', () => setTimeout(fitTyping, 120));
+  // tapping the board puts the keyboard away
+  document.addEventListener('pointerdown', (e) => { const ta = sheetText(); if (ta && !$('#sheet').contains(e.target)) { ta.blur(); setTimeout(fitTyping, 120); } }, true);
+  keyboardOpen(); // remember the full height
+  if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, fitTyping);
 }
 
 /* ================= files ================= */
@@ -1338,9 +1322,9 @@ function showBoxMenu(id, x, y) {
     items.push({ text: 'Add to this box (slideshow)…', icon: 'images', run: () => openPicker({ kind: 'addTo', box: id }) });
     items.push({ text: 'Move the picture…', icon: 'move', run: () => { select(id, { quiet: true }); board.startAdjust(id); } });
     items.push({ text: b.fit === 'cover' ? 'Show all of it' : 'Fill the box', icon: 'maximize', run: () => { b.fit = b.fit === 'cover' ? 'contain' : 'cover'; board.refresh(); commit(); renderAll(); } });
-    items.push({ text: b.layers.length ? 'Edit caption' : 'Add a caption', icon: 'type', run: () => { select(id); if (!b.layers.length) addLayer(); else if (!mq.matches) openTypeBar(id); else focusFirstLayer(); } });
+    items.push({ text: b.layers.length ? 'Edit caption' : 'Add a caption', icon: 'type', run: () => { select(id); if (!b.layers.length) addLayer(); else if (!mq.matches) startTyping(id); else focusFirstLayer(); } });
   } else {
-    items.push({ text: 'Edit text', icon: 'pencil', run: () => { if (!mq.matches) return openTypeBar(id); select(id); focusFirstLayer(); } });
+    items.push({ text: 'Edit text', icon: 'pencil', run: () => { if (!mq.matches) return startTyping(id); select(id); focusFirstLayer(); } });
     items.push({ text: 'Add another line of text', icon: 'type', run: () => { select(id); addLayer(); } });
   }
   items.push('-');
@@ -1638,7 +1622,7 @@ function openDownload() {
 
 /* ================= wiring ================= */
 function bind() {
-  bindTypeBar();
+  bindTyping();
   // Click the empty space (around the board, or the board between boxes) to deselect.
   let downAt = null, wasAdjusting = false, wasMenu = false;
   window.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; wasAdjusting = !!board.adjust; wasMenu = ctxOpen; }, true);

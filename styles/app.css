@@ -709,27 +709,20 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .tip button:active { transform: scale(.96); }
 
 /* ---------- phones: typing on the board, pull to reload ---------- */
-.type-bar {
-  position: fixed; left: 0; right: 0; z-index: 135; display: flex; flex-direction: column; gap: var(--s-2);
-  max-width: 720px; margin: 0 auto; padding: var(--s-3) var(--s-4);
-  background: var(--panel); border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--pop-shadow);
-}
-.type-row { display: flex; align-items: center; gap: var(--s-3); }
-.type-row textarea.input { flex: 1; min-width: 0; height: 56px; padding: 6px 12px; resize: none; line-height: 1.35; font-family: var(--font-ui); }
-.type-row .btn { flex: none; height: 44px; padding: 0 16px; }
-.type-row .select { flex: 0 1 42%; min-width: 0; height: 44px; }
-.type-row input[type="range"] { flex: 1; min-width: 0; }
-.type-row output { flex: none; min-width: 3ch; text-align: right; color: var(--muted); font-size: var(--fs-small); }
-.type-bar .colorctl .row-head { display: none; }
-.type-bar .colorctl .swatches { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: 0 -4px; }
-.type-bar .colorctl .swatch { flex: none; }
 @media (max-width: 1099px) {
   /* pull down to reload: phones turn that off when the page itself hides its overflow, so the app frame does it */
   body { overflow: visible; overscroll-behavior-y: auto; }
   .app { overflow: clip; }
   .input, .layer .input, .hex { font-size: 16px; } /* smaller text makes iPhones zoom the page on focus */
-  .stage { transition: transform 220ms var(--ease-out); }
-  .topbar { position: relative; z-index: 60; background: var(--bg); }
+  /* the keyboard is open: only the board and the text editor, above it */
+  .typing .topbar, .typing .stage-meta, .typing .tabs { display: none; }
+  .typing .board-area { padding-bottom: var(--s-2); }
+  .typing .sheet { height: min(58%, 262px); }
+  .typing .panel { padding-bottom: 60vh; }
+  .typing .layer { gap: var(--s-2); }
+  .typing .layer-text { height: 56px; }
+  .typing .layer .colorctl .row-head { display: none; }
+  .typing .layer .swatches { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: 0 -4px; }
+  .typing .layer .swatch { flex: none; }
 }
 @media (max-width: 399px) { .topbar .wordmark { display: none; } }
-@media (prefers-reduced-motion: reduce) { .stage { transition: none; } }

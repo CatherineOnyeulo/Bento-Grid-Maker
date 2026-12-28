@@ -83,7 +83,7 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 - **No box is ever hidden.** If space runs out, other boxes shrink, then rows are added, then the oldest hand-made sizes give way.
 - **A saved picture is never thrown away because it failed to open once.** Only files the browser itself has cleared are dropped, and the app says so.
 - **Moving a picture on a phone:** double-tap and drag in one go; letting go finishes it. Double-tap without dragging stays in moving mode (drag, pinch to zoom) until you tap elsewhere.
-- **Typing on a phone:** double-tap the words; font, size and colour sit just above the keyboard and the board stays in view. A single tap only selects.
+- **Typing on a phone:** double-tap the words and only the keyboard opens, on the normal text editor (words, font, size, colour), which stays in view above it with the board. No separate typing bar. A single tap only selects.
 - **Undo and Redo are both on the phone**, and pulling down from the top bar reloads the page.
 
 2026-12-20, third round:
