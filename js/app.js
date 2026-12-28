@@ -70,6 +70,8 @@ function relayout() {
   const r = computePlacement(S);
   S.grid = r.grid;
   S.placement = r.placement;
+  S.pins = r.pins;
+  if (S.rows && r.grid.R > S.rows) S.rows = r.grid.R; // too few rows to hold every box
 }
 function placementValid() {
   if (S.grid.C !== S.cols || (S.rows && S.grid.R !== S.rows)) return false;
@@ -107,9 +109,10 @@ const board = new Board({
     renderAll();
   },
   onSelect(id, layer, quiet) { select(id, { layer, quiet }); },
-  onEdit(id) {
+  onEdit(id, layer, onBoard) {
     const b = getBox(id);
     if (!b) return;
+    if (onBoard && !mq.matches && b.layers.length) { openTypeBar(id, layer); return; }
     select(id);
     if (b.type === 'media' && !b.layers.length) openPicker({ kind: 'replace', box: id, index: 0 });
     else focusFirstLayer();
@@ -147,6 +150,7 @@ const board = new Board({
 function setPin(id, rect) {
   const pins = { ...S.pins };
   for (const k of Object.keys(pins)) if (k !== id && overlap(pins[k], rect)) delete pins[k];
+  delete pins[id]; // keep the newest size last: older ones give way first
   pins[id] = rect.slice();
   S.pins = pins;
 }
@@ -191,7 +195,11 @@ function select(id, { layer = null, quiet = false } = {}) {
     if (!layer) spotlight(mq.matches ? lastTool : 'pictures', mq.matches);
     tipOnce('box');
   }
-  if (layer) {
+  // On a phone a tap only selects (no keyboard), and brings the text controls into view.
+  if (selected && !mq.matches && !quiet && (layer || (changed && getBox().type === 'text'))) {
+    const card = $(layer ? `.layer[data-id="${layer}"]` : '#layers .layer');
+    if (card) card.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  } else if (layer) {
     const card = $(`.layer[data-id="${layer}"]`);
     if (card) {
       card.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -207,6 +215,75 @@ function focusFirstLayer() {
   renderBox();
   const ta = $(`.layer[data-id="${focusLayer}"] .layer-text`);
   if (ta) setTimeout(() => { ta.focus({ preventScroll: true }); ta.select(); }, 60);
+}
+
+/* ================= typing on the board (phones) =================
+   Double-tap text: a small bar sits just above the keyboard with the words, font, size and colour.
+   The board stays in view above it and changes as you type. */
+let typing = null; // { box, layer }
+const typeBar = $('#typeBar');
+const typeText = $('#typeText');
+const typeFont = $('#typeFont');
+const typeSize = $('#typeSize');
+const typedLayer = () => (typing && getBox(typing.box)?.layers.find((l) => l.id === typing.layer)) || null;
+let typeColor = null;
+function openTypeBar(id, layer) {
+  const b = getBox(id);
+  const l = b.layers.find((x) => x.id === layer) || b.layers[0];
+  if (selected !== id) select(id, { quiet: true });
+  focusLayer = l.id;
+  typing = { box: id, layer: l.id };
+  if (!typeColor) {
+    for (const f of FONTS) { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; typeFont.append(o); }
+    typeColor = colorCtl({ label: 'Text colour', get: () => typedLayer()?.color || 'auto', set: (v) => { const x = typedLayer(); if (x) x.color = v === 'auto' || !v ? null : v; }, auto: true });
+    typeColor.onChange(() => board.refresh());
+    $('#typeColor').append(typeColor.el);
+  }
+  typeText.value = l.text;
+  typeFont.value = l.font || S.font;
+  typeSize.value = l.size;
+  setFill(typeSize);
+  $('#typeSizeVal').textContent = l.size;
+  typeColor.update();
+  typeBar.hidden = false;
+  placeTypeBar();
+  // straight away, inside the tap, or the keyboard will not open
+  typeText.focus({ preventScroll: true });
+  typeText.setSelectionRange(typeText.value.length, typeText.value.length);
+}
+function closeTypeBar() {
+  if (!typing) return;
+  typing = null;
+  typeBar.hidden = true;
+  if (typeBar.contains(document.activeElement)) document.activeElement.blur();
+  $('#stage').style.transform = '';
+  commitSoon.flush();
+  renderBox();
+  renderTextPanel();
+}
+function placeTypeBar() {
+  if (!typing) return;
+  const vv = window.visualViewport;
+  const bottom = vv ? vv.offsetTop + vv.height : innerHeight;
+  const top = Math.max(0, bottom - typeBar.offsetHeight);
+  typeBar.style.top = `${top}px`;
+  // lift the board if the bar would cover the box being typed in
+  const stage = $('#stage');
+  stage.style.transform = '';
+  const r = board.boxRect(typing.box);
+  if (r && r.bottom > top - 8) stage.style.transform = `translateY(${-Math.round(Math.min(r.bottom - top + 8, Math.max(0, r.top - 8)))}px)`;
+}
+function bindTypeBar() {
+  typeText.addEventListener('input', () => { const l = typedLayer(); if (!l) return; l.text = typeText.value; board.refresh(); commitSoon(); });
+  typeFont.addEventListener('change', () => { const l = typedLayer(); if (!l) return; l.font = typeFont.value; board.refresh(); commit(); });
+  typeSize.addEventListener('input', () => { const l = typedLayer(); if (!l) return; l.size = +typeSize.value; setFill(typeSize); $('#typeSizeVal').textContent = l.size; board.refresh(); commitSoon(); });
+  // tapping a button keeps the keyboard open
+  typeBar.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+  $('#typeDone').addEventListener('click', closeTypeBar);
+  document.addEventListener('pointerdown', (e) => { if (typing && !typeBar.contains(e.target)) closeTypeBar(); }, true);
+  typeBar.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeTypeBar(); } });
+  if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, placeTypeBar);
+  window.addEventListener('resize', placeTypeBar);
 }
 
 /* ================= files ================= */
@@ -492,6 +569,7 @@ function stepGrid(key, d) {
   S[key] = next;
   st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump');
   gridChanged();
+  if (S.rows && key === 'rows' && S.rows !== next) toast('Your boxes need at least that many rows');
 }
 
 function stepBox(dim, d) {
@@ -1157,9 +1235,9 @@ function spotlight(tool, scroll = true) {
 
 /* ================= first-time tips ================= */
 const TIPS = {
-  board: { at: () => $('#boardWrap'), side: 'bottom', text: 'Click a box to edit it. Drag one box onto another to swap them. Double-click a picture to choose which part of it shows. Right-click (or long-press on a phone) for more.' },
-  box: { at: () => (mq.matches ? $('#paneRight') : $('.tab[data-tab="box"]')), side: mq.matches ? 'left' : 'top', text: 'This is the editor for the box you picked: its size, picture, text and its own motion. The tools on the left light up the matching part here.' },
-  'crop-drag': { at: () => (mq.matches ? $('#cropMove') : board.bar), side: mq.matches ? 'left' : 'top', text: 'Drag the picture to choose what shows. The faint part is what gets cut off. Click outside or press Done when it looks right.' },
+  board: { at: () => $('#boardWrap'), side: 'bottom', touch: 'Tap a box to edit it. Double-tap a picture and drag to move it inside its box. Double-tap words to type. Drag a box onto another to swap them. Press and hold for more.', text: 'Click a box to edit it. Drag one box onto another to swap them. Double-click a picture to choose which part of it shows. Right-click (or long-press on a phone) for more.' },
+  box: { at: () => (mq.matches ? $('#paneRight') : $('.tab[data-tab="box"]')), side: mq.matches ? 'left' : 'top', touch: 'Everything about the box you tapped is here: its size, picture, text and its own motion.', text: 'This is the editor for the box you picked: its size, picture, text and its own motion. The tools on the left light up the matching part here.' },
+  'crop-drag': { at: () => (mq.matches ? $('#cropMove') : board.bar), side: mq.matches ? 'left' : 'top', touch: 'Drag to choose what shows, and pinch to zoom. The faint part gets cut off. Tap anywhere else when it looks right.', text: 'Drag the picture to choose what shows. The faint part is what gets cut off. Click outside or press Done when it looks right.' },
   motion: { at: () => $('#introList'), side: mq.matches ? 'right' : 'top', text: 'The intro moves the whole board, once, as it arrives. To make one box move on its own, select that box and use Motion for this box.' },
 };
 const seenTips = new Set(getPref('tips', []));
@@ -1181,7 +1259,7 @@ function showTip(id) {
   tipEl.setAttribute('role', 'status');
   tipEl.dataset.keepAdjust = '';
   tipEl.innerHTML = `<span class="tip-icon">${svg('lightbulb', 15, 2)}</span><p></p><button type="button">Got it</button>`;
-  $('p', tipEl).textContent = t.text;
+  $('p', tipEl).textContent = (!mq.matches && t.touch) || t.text;
   $('button', tipEl).addEventListener('click', () => closeTip(true));
   document.body.append(tipEl);
   placeTip(anchor, t.side);
@@ -1260,9 +1338,9 @@ function showBoxMenu(id, x, y) {
     items.push({ text: 'Add to this box (slideshow)…', icon: 'images', run: () => openPicker({ kind: 'addTo', box: id }) });
     items.push({ text: 'Move the picture…', icon: 'move', run: () => { select(id, { quiet: true }); board.startAdjust(id); } });
     items.push({ text: b.fit === 'cover' ? 'Show all of it' : 'Fill the box', icon: 'maximize', run: () => { b.fit = b.fit === 'cover' ? 'contain' : 'cover'; board.refresh(); commit(); renderAll(); } });
-    items.push({ text: b.layers.length ? 'Edit caption' : 'Add a caption', icon: 'type', run: () => { select(id); if (!b.layers.length) addLayer(); else focusFirstLayer(); } });
+    items.push({ text: b.layers.length ? 'Edit caption' : 'Add a caption', icon: 'type', run: () => { select(id); if (!b.layers.length) addLayer(); else if (!mq.matches) openTypeBar(id); else focusFirstLayer(); } });
   } else {
-    items.push({ text: 'Edit text', icon: 'pencil', run: () => { select(id); focusFirstLayer(); } });
+    items.push({ text: 'Edit text', icon: 'pencil', run: () => { if (!mq.matches) return openTypeBar(id); select(id); focusFirstLayer(); } });
     items.push({ text: 'Add another line of text', icon: 'type', run: () => { select(id); addLayer(); } });
   }
   items.push('-');
@@ -1560,6 +1638,7 @@ function openDownload() {
 
 /* ================= wiring ================= */
 function bind() {
+  bindTypeBar();
   // Click the empty space (around the board, or the board between boxes) to deselect.
   let downAt = null, wasAdjusting = false, wasMenu = false;
   window.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; wasAdjusting = !!board.adjust; wasMenu = ctxOpen; }, true);
@@ -1724,6 +1803,17 @@ function bind() {
 }
 
 /* ================= start ================= */
+// Phones can drop a hidden page at any moment: save before that, and redraw on the way back
+// (a phone may also have cleared the drawings to free memory).
+function saveNow() { commitSoon.flush(); persist.flush(); }
+let booted = false;
+document.addEventListener('visibilitychange', () => {
+  if (!booted) return;
+  if (document.hidden) saveNow(); else { board.drawBg(); board.redrawAll(); }
+});
+window.addEventListener('pagehide', () => { if (booted) saveNow(); });
+window.addEventListener('pageshow', (e) => { if (booted && e.persisted) { board.drawBg(); board.redrawAll(); } });
+
 async function init() {
   hydrateIcons();
   applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
@@ -1731,10 +1821,16 @@ async function init() {
   placePanels();
 
   // bring files back from this browser
-  await Promise.all(S.library.map(async (m) => {
-    try { const b = await getBlob(m.id); if (b) await loadAsset(m.id, b, m.kind); } catch (e) { /* missing */ }
-  }));
-  const missing = new Set(S.library.filter((m) => !assets.has(m.id)).map((m) => m.id));
+  // Only a file this browser no longer has is dropped. One that fails to open is tried again, then kept.
+  const missing = new Set();
+  const bring = async (m) => {
+    const b = await getBlob(m.id);
+    if (b) await loadAsset(m.id, b, m.kind); else missing.add(m.id);
+  };
+  const retry = [];
+  await Promise.all(S.library.map((m) => bring(m).catch(() => retry.push(m))));
+  let failed = 0;
+  for (const m of retry) { try { await bring(m); } catch (e) { failed++; } }
   if (missing.size) {
     S.library = S.library.filter((m) => !missing.has(m.id));
     S = sanitize(S);
@@ -1742,6 +1838,7 @@ async function init() {
   if (!placementValid()) relayout();
   lastSnap = JSON.stringify(S);
   saveState(S);
+  booted = true;
   updateHistoryButtons();
 
   board.sync(S, 'snap');
@@ -1752,6 +1849,8 @@ async function init() {
   renderSamples();
   board.playIntro();
   updatePalette();
+  if (failed) toast(`${failed} ${failed > 1 ? 'files' : 'file'} couldn’t open just now. Reload to try again.`);
+  else if (missing.size) toast(`This browser cleared ${missing.size} saved ${missing.size > 1 ? 'files' : 'file'}. Add ${missing.size > 1 ? 'them' : 'it'} again.`);
 
   // tidy up files nothing points to any more
   try {

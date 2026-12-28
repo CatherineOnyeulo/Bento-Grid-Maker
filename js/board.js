@@ -53,7 +53,7 @@ export class Board {
     this.bar = document.createElement('div');
     this.bar.className = 'adjust-bar';
     this.bar.hidden = true;
-    this.bar.innerHTML = '<span class=\"t-fine\">Drag to move · scroll to zoom</span><span class=\"t-coarse\">Drag to move</span><button type="button" data-a="reset">Centre</button><button type="button" data-a="done" class="done">Done</button>';
+    this.bar.innerHTML = '<span class=\"t-fine\">Drag to move · scroll to zoom</span><span class=\"t-coarse\">Pinch to zoom</span><button type="button" data-a="reset">Centre</button><button type="button" data-a="done" class="done">Done</button>';
     this.bar.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.bar.querySelector('[data-a="done"]').addEventListener('click', () => this.endAdjust());
     this.bar.querySelector('[data-a="reset"]').addEventListener('click', () => {
@@ -64,11 +64,45 @@ export class Board {
     document.addEventListener('pointerdown', (e) => {
       const a = this.adjust;
       if (!a) return;
+      // a second finger while moving a picture: pinch to zoom, wherever it lands
+      if (this.press && this.press.crop && e.pointerType === 'touch') {
+        if (!this.pinch && e.pointerId !== this.press.id) this._pinchStart(e);
+        e.preventDefault(); e.stopPropagation();
+        return;
+      }
       const b = this.boxes.get(a.id);
       if (b && b.el.contains(e.target)) return;
       if (this.bar.contains(e.target) || (e.target.closest && e.target.closest('[data-keep-adjust]'))) return;
       this.endAdjust();
     }, true);
+    document.addEventListener('pointermove', (e) => this._pinchMove(e), true);
+    for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (e) => this._pinchEnd(e), true);
+  }
+
+  _pinchStart(e) {
+    const p = this.press;
+    const c = cropOf(p.b.box, this.adjust.mid);
+    this.pinch = { id: e.pointerId, a: { x: p.x ?? p.sx, y: p.y ?? p.sy }, b: { x: e.clientX, y: e.clientY }, z0: c[2] };
+    this.pinch.d0 = Math.max(20, Math.hypot(this.pinch.a.x - e.clientX, this.pinch.a.y - e.clientY));
+    p.moved = true;
+  }
+  _pinchMove(e) {
+    const q = this.pinch, p = this.press;
+    if (!q || !p || !this.adjust || (e.pointerId !== q.id && e.pointerId !== p.id)) return;
+    e.stopPropagation();
+    const at = e.pointerId === q.id ? q.b : q.a;
+    at.x = e.clientX; at.y = e.clientY;
+    const c = cropOf(p.b.box, this.adjust.mid);
+    this.onCrop(this.adjust.id, this.adjust.mid, [c[0], c[1], clamp((q.z0 * Math.hypot(q.a.x - q.b.x, q.a.y - q.b.y)) / q.d0, 1, 4)], false);
+  }
+  _pinchEnd(e) {
+    const q = this.pinch, p = this.press;
+    if (!q || (e.pointerId !== q.id && !(p && e.pointerId === p.id))) return;
+    this.pinch = null;
+    if (!p || !this.adjust) return;
+    // carry on dragging from here with the finger that is left
+    p.sx = q.a.x; p.sy = q.a.y;
+    p.c0 = cropOf(p.b.box, this.adjust.mid).slice();
   }
 
   /* ---------- move the picture inside its box ---------- */
@@ -260,7 +294,13 @@ export class Board {
     el.addEventListener('pointerup', (e) => this._up(e, b, false));
     el.addEventListener('pointercancel', (e) => this._up(e, b, true));
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.onSelect(b.id, null, true); this.onContext(b.id, e.clientX, e.clientY); });
-    el.addEventListener('dblclick', () => { if (b.box.type === 'media' && !this.adjust) this.startAdjust(b.id); else if (b.box.type !== 'media') this.onEdit(b.id); });
+    el.addEventListener('dblclick', (e) => {
+      if (b.touch) return; // fingers and pens: see _down
+      if (b.box.type !== 'media') this.onEdit(b.id, this._layerAt(b, e));
+      else if (!this.adjust) this.startAdjust(b.id);
+    });
+    // Phones only open the keyboard from a real tap, so a double-tap on text opens the editor here.
+    el.addEventListener('click', () => { const d = b.typeNext; b.typeNext = null; if (d) this.onEdit(b.id, d.layer, true); });
     el.addEventListener('wheel', (e) => this._wheel(e, b), { passive: false });
     el.addEventListener('keydown', (e) => this._key(e, b));
     this.el.insertBefore(el, this.sel);
@@ -273,11 +313,30 @@ export class Board {
     return { x: (x - r.left) / this.scale, y: (y - r.top) / this.scale };
   }
 
+  // The piece of text under the pointer, if any.
+  _layerAt(b, e) {
+    const pt = this._toBoard(e.clientX, e.clientY);
+    const x = pt.x - b.to.x, y = pt.y - b.to.y;
+    for (const [id, r] of Object.entries(b.rects || {})) if (x >= r.x - 12 && x <= r.x + r.w + 12 && y >= r.y - 8 && y <= r.y + r.h + 8) return id;
+    return null;
+  }
+
   _down(e, b) {
     if (e.button !== 0 || this.press || this.resizing) return;
+    b.touch = e.pointerType !== 'mouse';
+    b.typeNext = null;
+    const last = this.lastTap;
+    this.lastTap = null;
+    const second = b.touch && last && last.id === b.id && performance.now() - last.t < 340 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 36;
+    let quick = false;
+    if (second && !(this.adjust && this.adjust.id === b.id)) {
+      const layer = this._layerAt(b, e);
+      if (b.box.type !== 'media' || layer) b.typeNext = { layer };
+      else { this.startAdjust(b.id); quick = true; } // the same finger can drag straight away
+    }
     if (this.adjust && this.adjust.id === b.id) {
       b.el.setPointerCapture(e.pointerId);
-      this.press = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, crop: true, c0: cropOf(b.box, this.adjust.mid).slice() };
+      this.press = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, crop: true, quick, c0: cropOf(b.box, this.adjust.mid).slice() };
       b.el.classList.add('panning');
       return;
     }
@@ -299,7 +358,13 @@ export class Board {
   _move(e, b) {
     const p = this.press;
     if (!p || p.b !== b || e.pointerId !== p.id || p.long) return;
-    if (p.crop) { p.moved = true; this._cropDrag(b, p, e); return; }
+    if (p.crop) {
+      p.x = e.clientX; p.y = e.clientY;
+      if (this.pinch || (!p.moved && Math.hypot(p.x - p.sx, p.y - p.sy) < 3)) return;
+      p.moved = true;
+      this._cropDrag(b, p, e);
+      return;
+    }
     const dx = e.clientX - p.sx, dy = e.clientY - p.sy;
     if (!p.moved) {
       if (Math.hypot(dx, dy) < 6) return;
@@ -341,18 +406,14 @@ export class Board {
     if (p.crop) {
       b.el.classList.remove('panning');
       if (p.moved && this.adjust) this.onCrop(this.adjust.id, this.adjust.mid, cropOf(b.box, this.adjust.mid), true);
+      if (p.quick && p.moved) this.endAdjust(); // double-tap and drag: letting go finishes it
       return;
     }
     if (p.long) return;
     if (!p.moved) {
       if (!cancelled) {
-        const pt = this._toBoard(e.clientX, e.clientY);
-        const local = { x: pt.x - b.to.x, y: pt.y - b.to.y };
-        let layer = null;
-        for (const [id, r] of Object.entries(b.rects || {})) {
-          if (local.x >= r.x - 12 && local.x <= r.x + r.w + 12 && local.y >= r.y - 8 && local.y <= r.y + r.h + 8) { layer = id; break; }
-        }
-        this.onSelect(b.id, layer);
+        if (b.touch) this.lastTap = { id: b.id, x: e.clientX, y: e.clientY, t: performance.now() };
+        if (!b.typeNext) this.onSelect(b.id, this._layerAt(b, e));
       }
       return;
     }

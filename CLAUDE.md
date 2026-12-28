@@ -79,6 +79,13 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 
 ## Decisions (settled with the owner)
 
+2026-12-28, fourth round (from testing on a phone):
+- **No box is ever hidden.** If space runs out, other boxes shrink, then rows are added, then the oldest hand-made sizes give way.
+- **A saved picture is never thrown away because it failed to open once.** Only files the browser itself has cleared are dropped, and the app says so.
+- **Moving a picture on a phone:** double-tap and drag in one go; letting go finishes it. Double-tap without dragging stays in moving mode (drag, pinch to zoom) until you tap elsewhere.
+- **Typing on a phone:** double-tap the words; font, size and colour sit just above the keyboard and the board stays in view. A single tap only selects.
+- **Undo and Redo are both on the phone**, and pulling down from the top bar reloads the page.
+
 2026-12-20, third round:
 - **Pictures can be repositioned and zoomed inside their box** (see Boxes).
 - **The tool rail drives the box editor:** with a box selected, picking a tool highlights the matching part of the box editor (Pictures → picture, Layout → size, Text → text, Motion → motion for this box).

@@ -200,23 +200,26 @@ function packAndFill(spans, fixed, C, R) {
   return { rects, holes, dropped };
 }
 
-// Returns { grid:{C,R}, placement:{id:[c,r,w,h]} }. `pins` overrides S.pins (used while resizing).
+// Returns { grid:{C,R}, placement:{id:[c,r,w,h]}, pins }. `pins` overrides S.pins (used while resizing).
+// Every box always gets a place. When space runs out, the other boxes shrink first, then rows are added
+// (if rows are automatic), then the oldest hand-made sizes give way, and last the newest one.
 export function computePlacement(S, pins = S.pins) {
   const boxes = boardBoxes(S);
   const [W, H] = SIZES[S.aspect];
   const C = S.cols;
   let R = S.rows || autoRows(C, W, H, S.gap, boxes.length);
-  if (!boxes.length) return { grid: { C, R }, placement: {} };
+  if (!boxes.length) return { grid: { C, R }, placement: {}, pins: {} };
 
-  const tryR = (R) => {
+  const tryR = (R, pins, tight = false) => {
     const T = C * R;
     const rnd = mulberry32(S.seed * 7919 + C * 31 + R);
     const first = boxes.findIndex((b) => b.type === 'media');
     const fixed = boxes.map((b) => (pins[b.id] ? clampRect(pins[b.id], C, R) : null));
     const anchor = anchorFor(S.layout, C, R);
-    if (anchor && first >= 0 && !fixed[first] && !overlapsAny(anchor, fixed)) fixed[first] = anchor;
+    if (!tight && anchor && first >= 0 && !fixed[first] && !overlapsAny(anchor, fixed)) fixed[first] = anchor;
     let spans = boxes.map((b, i) => {
       if (fixed[i]) return [fixed[i][2], fixed[i][3]];
+      if (tight) return [1, 1];
       const [w, h] = want(S, b, i, C, R, rnd, first);
       return [Math.min(w, C), Math.min(h, R)];
     });
@@ -241,13 +244,32 @@ export function computePlacement(S, pins = S.pins) {
     return best;
   };
 
-  let best = tryR(R);
-  if (!S.rows) {
-    while (best.dropped > 0 && R < LIMITS.rows[1]) { R++; best = tryR(R); }
+  const maxR = LIMITS.rows[1];
+  let used = {};
+  for (const b of boxes) if (pins[b.id]) used[b.id] = pins[b.id];
+  if (Object.keys(used).length > 1) used = Object.fromEntries(Object.entries(pins).filter(([id]) => used[id]));
+  const fits = () => {
+    let r = tryR(R, used);
+    if (r.dropped) r = tryR(R, used, true);
+    return r;
+  };
+  if (S.rows && C * R < boxes.length) R = Math.min(maxR, Math.ceil(boxes.length / C));
+  let best = fits();
+  if (!S.rows) while (best.dropped && R < maxR) { R++; best = fits(); }
+  while (best.dropped) {
+    const ids = Object.keys(used);
+    if (!ids.length) break;
+    if (ids.length > 1) delete used[ids[0]];
+    else {
+      const p = clampRect(used[ids[0]], C, R);
+      if (p[2] * p[3] <= 1) delete used[ids[0]];
+      else { if (p[2] >= p[3]) p[2]--; else p[3]--; used[ids[0]] = p; }
+    }
+    best = fits();
   }
   const placement = {};
   boxes.forEach((b, i) => { if (best.rects[i]) placement[b.id] = best.rects[i]; });
-  return { grid: { C, R }, placement };
+  return { grid: { C, R }, placement, pins: used };
 }
 
 function clampRect([c, r, w, h], C, R) {
