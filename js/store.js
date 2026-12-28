@@ -13,7 +13,7 @@ export const SIZES = {
 export const SIZE_USE = { '1:1': 'square post', '4:5': 'portrait post', '9:16': 'story', '16:9': 'slide' };
 export const LIMITS = { cols: [2, 6], rows: [2, 10], boxes: 12, gap: [0, 48], radius: [0, 64] };
 
-export const LAYOUTS = ['fit', 'mosaic', 'columns', 'hero', 'spotlight', 'banner', 'split', 'even', 'stagger'];
+export const LAYOUTS = ['rows', 'staggered', 'showcase', 'fit', 'mosaic', 'columns', 'hero', 'spotlight', 'banner', 'split', 'even', 'stagger'];
 export const INTROS = ['none', 'settle', 'cascade', 'pop', 'slide', 'assemble'];
 export const BG_TYPES = ['color', 'gradient', 'pattern', 'image'];
 export const PATTERNS = ['dots', 'grid', 'lines', 'checks', 'waves', 'plus'];
@@ -35,9 +35,10 @@ export function defaultState() {
     v: 2,
     name: '',
     aspect: '4:5',
-    layout: 'fit',
+    layout: 'rows',
     cols: 4,
     rows: 0, // 0 = automatic
+    dcols: 0, drows: 0, // the same for the designed layouts (0 = automatic)
     gap: 16,
     radius: 24,
     font: 'geist',
@@ -172,6 +173,8 @@ export function sanitize(s) {
   out.layout = pick(out.layout, LAYOUTS, 'fit');
   out.cols = clamp(Math.round(+out.cols || d.cols), ...LIMITS.cols);
   out.rows = +out.rows ? clamp(Math.round(+out.rows), ...LIMITS.rows) : 0;
+  out.dcols = +out.dcols ? clamp(Math.round(+out.dcols), ...LIMITS.cols) : 0;
+  out.drows = +out.drows ? clamp(Math.round(+out.drows), ...LIMITS.rows) : 0;
   out.gap = clamp(Math.round(+out.gap), ...LIMITS.gap) || 0;
   out.radius = clamp(Math.round(+out.radius), ...LIMITS.radius) || 0;
   out.font = typeof out.font === 'string' ? out.font : 'geist';

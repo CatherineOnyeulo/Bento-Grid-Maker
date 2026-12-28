@@ -4,6 +4,7 @@ import {
   getPref, setPref, putBlob, getBlob, allBlobKeys, delBlob, newMediaBox, newTextBox, newLayer,
 } from './store.js';
 import { computePlacement, geometry, boardBoxes, signature, LAYOUT_INFO, overlap } from './layout.js';
+import { DESIGNED, isDesigned, designedValid, designLimits, rowsAndCols, MIN } from './designed.js';
 import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
@@ -71,10 +72,12 @@ function relayout() {
   S.grid = r.grid;
   S.placement = r.placement;
   S.pins = r.pins;
-  if (S.rows && r.grid.R > S.rows) S.rows = r.grid.R; // too few rows to hold every box
+  if (r.order) S.order = r.order; // a designed layout picks which box suits which place
+  if (!isDesigned(S.layout) && S.rows && r.grid.R > S.rows) S.rows = r.grid.R; // too few rows to hold every box
 }
 function placementValid() {
-  if (S.grid.C !== S.cols || (S.rows && S.grid.R !== S.rows)) return false;
+  if (isDesigned(S.layout)) return (!S.boxes.length || designedValid(S)) && S.order.every((id) => S.placement[id]);
+  if (S.grid.plan || S.grid.C !== S.cols || (S.rows && S.grid.R !== S.rows)) return false;
   return S.order.every((id) => S.placement[id]);
 }
 
@@ -94,6 +97,7 @@ const board = new Board({
     const ia = S.order.indexOf(a), ib = S.order.indexOf(b);
     S.order[ia] = b;
     S.order[ib] = a;
+    if (S.grid.plan) S.grid.plan = { ...S.grid.plan, ids: S.order.slice() };
     board.sync(S, 'glide');
     commit();
     renderAll();
@@ -546,6 +550,17 @@ function gridChanged() {
 
 function stepGrid(key, d) {
   const st = $(`.stepper[data-stepper="${key}"]`);
+  if (isDesigned(S.layout)) {
+    const lim = designLimits(S.layout, S.aspect, S.boxes.length)[key];
+    if (!lim) return;
+    const own = key === 'cols' ? 'dcols' : 'drows';
+    const to = Math.min(lim[1], (S[own] || rowsAndCols(S)[key]) + d);
+    if (to < lim[0] || to === S[own]) { nudge(st); return; }
+    S[own] = to;
+    st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump');
+    gridChanged();
+    return;
+  }
   const [lo, hi] = LIMITS[key];
   const cur = key === 'rows' ? S.rows || S.grid.R : S[key];
   const next = cur + d;
@@ -562,11 +577,13 @@ function stepBox(dim, d) {
   if (!p) return;
   let [c, r, w, h] = p;
   const st = $(`.stepper[data-boxstep="${dim}"]`);
-  if (dim === 'w') { w += d; if (w < 1 || w > S.grid.C) return nudge(st); if (c + w > S.grid.C) c = S.grid.C - w; }
-  else { h += d; if (h < 1 || h > S.grid.R) return nudge(st); if (r + h > S.grid.R) r = S.grid.R - h; }
+  const min = isDesigned(S.layout) ? MIN : 1;
+  if (dim === 'w') { w += d; if (w < min || w > S.grid.C) return nudge(st); if (c + w > S.grid.C) c = S.grid.C - w; }
+  else { h += d; if (h < min || h > S.grid.R) return nudge(st); if (r + h > S.grid.R) r = S.grid.R - h; }
   st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump');
   setPin(id, [c, r, w, h]);
   relayout();
+  if (S.placement[id].join() === p.join()) nudge(st); // its neighbours have no room left to give
   board.sync(S, 'glide');
   commit();
   renderAll();
@@ -779,7 +796,7 @@ let layoutKey = '';
 function renderLayouts() {
   const grid = $('#layoutGrid');
   $('#layoutName').textContent = LAYOUT_INFO[S.layout];
-  const key = JSON.stringify([S.boxes.map((b) => [b.id, b.type, b.media[0], b.span]), S.order, S.cols, S.rows, S.aspect, S.gap, S.radius, S.seed]);
+  const key = JSON.stringify([S.boxes.map((b) => [b.id, b.type, b.media[0], b.span]), S.order, S.cols, S.rows, S.dcols, S.drows, S.aspect, S.gap, S.radius, S.seed]);
   if (key !== layoutKey) {
     layoutKey = key;
     grid.replaceChildren();
@@ -789,17 +806,21 @@ function renderLayouts() {
       const boxes = lib.map((m) => ({ ...newMediaBox([m.id]), id: 'x' + m.id }));
       base = { ...S, library: lib, boxes, order: boxes.map((b) => b.id), pins: {} };
     }
+    const label = (text) => { const el = document.createElement('p'); el.className = 'mini-label layouts-label'; el.textContent = text; grid.append(el); };
     for (const l of LAYOUTS) {
+      if (l === DESIGNED[0]) label('Designed');
+      if (l === 'fit') label('Simple grids');
       const T = { ...base, layout: l, pins: {} };
       const r = computePlacement(T, {});
       const g = geometry(T, r.grid);
-      const firstMedia = boardBoxes(T).find((b) => b.type === 'media');
+      const size = (b) => { const p = r.placement[b.id]; return p ? p[2] * p[3] : 0; };
+      const firstMedia = l === 'showcase' ? boardBoxes(T).sort((a, b) => size(b) - size(a))[0] : boardBoxes(T).find((b) => b.type === 'media');
       let rects = '';
       for (const b of boardBoxes(T)) {
         const p = r.placement[b.id];
         if (!p) continue;
         const q = g.rect(p);
-        const cls = b.type === 'text' ? 'c t' : b === firstMedia && ['hero', 'spotlight', 'banner', 'split'].includes(l) ? 'c m0' : 'c';
+        const cls = b.type === 'text' ? 'c t' : b === firstMedia && ['showcase', 'hero', 'spotlight', 'banner', 'split'].includes(l) ? 'c m0' : 'c';
         rects += `<rect class="${cls}" x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" width="${q.w.toFixed(1)}" height="${q.h.toFixed(1)}" rx="${Math.min(30, S.radius)}"/>`;
       }
       const btn = document.createElement('button');
@@ -824,7 +845,14 @@ function renderBoardPanel() {
   $$('#aspectSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aspect === S.aspect)));
   $('#aspectNote').textContent = `${W} × ${H} · ${SIZE_USE[S.aspect]}`;
   $('#sizeLabel').textContent = `${S.aspect} · ${W} × ${H}`;
+  const D = isDesigned(S.layout) ? { lim: designLimits(S.layout, S.aspect, S.boxes.length), now: rowsAndCols(S) } : null;
+  $('.stepper[data-stepper="cols"]').closest('.ctl-row').hidden = !!D && !D.lim.cols;
+  $('.stepper[data-stepper="rows"]').closest('.ctl-row').hidden = !!D && !D.lim.rows;
+  $('#gridNote').hidden = !D || !!D.lim.rows;
+  $('#gridNote').textContent = S.layout === 'showcase' ? 'Showcase sets its own columns and rows. Drag a box edge to change its size.' : 'Staggered sets its own rows. Drag a box edge to change its size.';
   $('#colsVal').textContent = S.cols;
+  $('#colsNote').textContent = 'min 2 · max 6';
+  $('#colsAuto').hidden = !D || !D.lim.cols || !S.dcols;
   const cs = $('.stepper[data-stepper="cols"]');
   cs.querySelector('[data-step="-1"]').disabled = S.cols <= LIMITS.cols[0];
   cs.querySelector('[data-step="1"]').disabled = S.cols >= LIMITS.cols[1];
@@ -835,6 +863,19 @@ function renderBoardPanel() {
   const rs = $('.stepper[data-stepper="rows"]');
   rs.querySelector('[data-step="-1"]').disabled = R <= LIMITS.rows[0];
   rs.querySelector('[data-step="1"]').disabled = R >= LIMITS.rows[1];
+  if (D) {
+    for (const [key, own] of [['cols', 'dcols'], ['rows', 'drows']]) {
+      const lim = D.lim[key];
+      if (!lim) continue;
+      const v = S[own] ? Math.min(lim[1], S[own]) : D.now[key];
+      $(`#${key}Val`).textContent = v;
+      $(`#${key}Note`).textContent = `${S[own] ? '' : 'automatic · '}min ${lim[0]} · max ${lim[1]}`;
+      const st = $(`.stepper[data-stepper="${key}"]`);
+      st.querySelector('[data-step="-1"]').disabled = v <= lim[0];
+      st.querySelector('[data-step="1"]').disabled = v >= lim[1];
+    }
+    $('#rowsAuto').hidden = !S.drows;
+  }
   const gr = $('#gapRange'), rr = $('#radiusRange');
   gr.value = S.gap; rr.value = S.radius;
   setFill(gr); setFill(rr);
@@ -1021,9 +1062,9 @@ function renderBoxSize() {
   $('#wNote').textContent = `of ${S.grid.C} cells`;
   $('#hNote').textContent = `of ${S.grid.R} cells`;
   const ws = $('.stepper[data-boxstep="w"]'), hs = $('.stepper[data-boxstep="h"]');
-  ws.querySelector('[data-step="-1"]').disabled = p[2] <= 1;
+  ws.querySelector('[data-step="-1"]').disabled = p[2] <= (isDesigned(S.layout) ? MIN : 1);
   ws.querySelector('[data-step="1"]').disabled = p[2] >= S.grid.C;
-  hs.querySelector('[data-step="-1"]').disabled = p[3] <= 1;
+  hs.querySelector('[data-step="-1"]').disabled = p[3] <= (isDesigned(S.layout) ? MIN : 1);
   hs.querySelector('[data-step="1"]').disabled = p[3] >= S.grid.R;
   $('#sizeReset').hidden = !S.pins[b.id];
 }
@@ -1678,9 +1719,10 @@ function bind() {
   });
 
   // board panel
-  $$('#aspectSeg button').forEach((b) => b.addEventListener('click', () => { if (S.aspect === b.dataset.aspect) return; S.aspect = b.dataset.aspect; S.rows = 0; gridChanged(); }));
+  $$('#aspectSeg button').forEach((b) => b.addEventListener('click', () => { if (S.aspect === b.dataset.aspect) return; S.aspect = b.dataset.aspect; S.rows = 0; S.dcols = 0; S.drows = 0; gridChanged(); }));
   $$('.stepper[data-stepper]').forEach((st) => st.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => stepGrid(st.dataset.stepper, +b.dataset.step))));
-  $('#rowsAuto').addEventListener('click', () => { S.rows = 0; gridChanged(); });
+  $('#rowsAuto').addEventListener('click', () => { S[isDesigned(S.layout) ? 'drows' : 'rows'] = 0; gridChanged(); });
+  $('#colsAuto').addEventListener('click', () => { S.dcols = 0; gridChanged(); });
   const gap = $('#gapRange'), rad = $('#radiusRange');
   gap.addEventListener('input', () => { S.gap = +gap.value; setFill(gap); $('#gapVal').textContent = `${S.gap} px`; board.sync(S, 'snap'); });
   rad.addEventListener('input', () => { S.radius = +rad.value; setFill(rad); $('#radiusVal').textContent = `${S.radius} px`; board.sync(S, 'snap'); });

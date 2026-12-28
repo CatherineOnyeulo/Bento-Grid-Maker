@@ -22,7 +22,8 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Sample pictures, drawn in the browser (no image files shipped), can be added one by one or all at once.
 
 **Layout**
-- Nine automatic layouts, each shown as a live preview of your own boxes: Fit, Mosaic, Columns, Hero, Spotlight, Banner, Split, Even, Stagger.
+- Three designed layouts, made to look like a brand presentation: **Rows** (bands with one, two or three boxes), **Staggered** (columns whose edges don't line up, often with one wide box across two) and **Showcase** (one big picture, small boxes around it). Each picks which box suits which place, and always fills the board.
+- Nine simple grids, each shown as a live preview of your own boxes: Fit, Mosaic, Columns, Hero, Spotlight, Banner, Split, Even, Zigzag.
 - "Fit": tall pictures get tall boxes, wide pictures get wide boxes.
 - **Shuffle** moves the boxes to new places with a smooth glide — never a jump.
 - Drag one box onto another to swap them; drop a box on an empty cell to move it there.
@@ -78,6 +79,11 @@ Designers, creators, makers and small businesses who want to show several pieces
 On a phone: drop five pictures, shuffle twice, add a title, and download a sharp 4:5 picture you would post today.
 
 ## Decisions (settled with the owner)
+
+2026-12-28, fifth round (boards should look designed, not like a collage; from the owner's brand-presentation references):
+- **All three designed layouts are built: Rows, Staggered, Showcase.** They come first in the Layout panel; new boards start on Rows.
+- **Designed layouts use a fine grid** (12 cells across, 20 on a slide), so box widths can differ from row to row. The Columns and Rows limits are shown where the layout uses them.
+- **Next:** a brand kit (logo and colours make logo and colour boxes), then brand-colour backgrounds with space around see-through pictures. Nothing overlaps the grid.
 
 2026-12-28, fourth round (from testing on a phone):
 - **No box is ever hidden.** If space runs out, other boxes shrink, then rows are added, then the oldest hand-made sizes give way.

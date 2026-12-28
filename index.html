@@ -233,7 +233,7 @@
     </div>
     <div class="block">
       <div class="ctl-row">
-        <div class="ctl-label"><span>Columns</span><small>min 2 · max 6</small></div>
+        <div class="ctl-label"><span>Columns</span><small id="colsNote">min 2 · max 6</small></div>
         <div class="stepper" data-stepper="cols">
           <button type="button" data-step="-1" aria-label="Fewer columns"><i data-icon="minus" data-stroke="2" data-size="14"></i></button>
           <output class="mono" id="colsVal" aria-live="polite">4</output>
@@ -248,6 +248,8 @@
           <button type="button" data-step="1" aria-label="More rows"><i data-icon="plus" data-stroke="2" data-size="14"></i></button>
         </div>
       </div>
+      <p class="sub-note" id="gridNote" hidden></p>
+      <button class="link-btn" type="button" id="colsAuto" hidden>Back to automatic columns</button>
       <button class="link-btn" type="button" id="rowsAuto" hidden>Back to automatic rows</button>
       <div class="slider">
         <div class="slider-head"><label for="gapRange">Gap</label><output class="mono" id="gapVal">16 px</output></div>

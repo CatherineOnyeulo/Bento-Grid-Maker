@@ -396,6 +396,8 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 
 /* layouts with live previews */
 .layouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.layouts-label { grid-column: 1 / -1; margin: var(--s-1) 0 0; }
+.layouts-label:first-child { margin-top: 0; }
 .layout-btn {
   display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 7px; border: 1px solid var(--line); border-radius: var(--r-sm);
   background: transparent; color: var(--muted); font-size: var(--fs-tiny); text-align: center;
@@ -620,6 +622,8 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .stepper button { width: 44px; height: 42px; }
   .swatch { width: 36px; height: 36px; }
   .layouts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .layout-btn { padding: 8px 4px 7px; }
+  .layout-btn svg { padding: 0 4px; }
   .styles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .patterns { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .sheet { height: min(48dvh, 400px); }

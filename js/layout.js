@@ -2,6 +2,7 @@
 // Boxes the user resized ("pins") keep their place; the rest are packed around them.
 import { SIZES, LIMITS } from './store.js';
 import { mulberry32 } from './util.js';
+import { isDesigned, computeDesigned } from './designed.js';
 
 export const padFor = (gap) => Math.round(24 + gap * 0.75);
 
@@ -45,6 +46,9 @@ export function mediaOf(S, box) {
 }
 
 export const LAYOUT_INFO = {
+  rows: 'Rows',
+  staggered: 'Staggered',
+  showcase: 'Showcase',
   fit: 'Fit to pictures',
   mosaic: 'Mosaic',
   columns: 'Columns',
@@ -53,7 +57,7 @@ export const LAYOUT_INFO = {
   banner: 'Banner',
   split: 'Split',
   even: 'Even grid',
-  stagger: 'Stagger',
+  stagger: 'Zigzag',
 };
 
 function aspectOf(S, box) {
@@ -205,6 +209,7 @@ function packAndFill(spans, fixed, C, R) {
 // (if rows are automatic), then the oldest hand-made sizes give way, and last the newest one.
 export function computePlacement(S, pins = S.pins) {
   const boxes = boardBoxes(S);
+  if (isDesigned(S.layout)) return computeDesigned(S, boxes, pins);
   const [W, H] = SIZES[S.aspect];
   const C = S.cols;
   let R = S.rows || autoRows(C, W, H, S.gap, boxes.length);
