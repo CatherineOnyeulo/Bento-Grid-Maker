@@ -1,6 +1,6 @@
 // Drawing shared by the screen and every download, so what you save always matches what you see.
 import { geometry, boardBoxes } from './layout.js';
-import { mix, luminance, mulberry32, clamp, hexToRgb, easeGlide, bezier } from './util.js';
+import { mix, luminance, mulberry32, clamp, hexToRgb, rgbToHex, easeGlide, bezier } from './util.js';
 import { fontString, ensureFont } from './fonts.js';
 
 /* ================= timing ================= */
@@ -275,21 +275,60 @@ function mediaMotion(box, t, w, h, still) {
 export const DEFAULT_CROP = [0.5, 0.5, 1];
 export function cropOf(box, id) { return (box.crop && box.crop[id]) || DEFAULT_CROP; }
 // The picture's drawn size and its centre offset inside a w × h box.
-export function placeMedia(a, w, h, fit, crop = DEFAULT_CROP) {
+export function placeMedia(a, w, h, fit, crop = DEFAULT_CROP, pad = 0) {
   const [fx, fy, z] = crop;
-  let [dw, dh] = fit === 'contain' ? containSize(a.w, a.h, w, h) : coverSize(a.w, a.h, w, h);
+  const air = 2 * pad * Math.min(w, h);
+  let [dw, dh] = fit === 'contain' ? containSize(a.w, a.h, w - air, h - air) : coverSize(a.w, a.h, w, h);
   dw *= z; dh *= z;
   const ox = Math.max(0, dw - w) * (0.5 - fx);
   const oy = Math.max(0, dh - h) * (0.5 - fy);
   return { dw, dh, ox, oy };
 }
 
-function drawOne(ctx, a, w, h, fit, m, small, crop) {
+// A logo in one colour. "auto" keeps its own colours unless part of it would get lost on what is behind it.
+function lostOn(a, back) {
+  if (!a.lums) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 48;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(a.small || a.img, 0, 0, 48, 48);
+    const d = x.getImageData(0, 0, 48, 48).data;
+    a.lums = [];
+    let clear = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 140) a.lums.push(luminance(rgbToHex([d[i], d[i + 1], d[i + 2]]))); else clear++;
+    a.solid = clear < 48 * 48 * 0.02;
+  }
+  if (a.solid || !a.lums.length) return false;
+  const L = luminance(back);
+  const lost = a.lums.filter((l) => (Math.max(l, L) + 0.05) / (Math.min(l, L) + 0.05) < 2).length;
+  return lost > a.lums.length * 0.1;
+}
+function tinted(a, tint, back) {
+  if (!a.role || !tint || a.kind !== 'image') return null;
+  const lost = lostOn(a, back);
+  if (a.solid || (tint === 'auto' && !lost)) return null;
+  const hex = tint === 'auto' ? (luminance(back) < 0.36 ? '#FFFFFF' : '#141516') : tint;
+  a.tints = a.tints || new Map();
+  if (!a.tints.has(hex)) {
+    if (a.tints.size > 5) a.tints.clear();
+    const c = document.createElement('canvas');
+    c.width = a.w; c.height = a.h;
+    const x = c.getContext('2d');
+    x.drawImage(a.img, 0, 0, a.w, a.h);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = hex;
+    x.fillRect(0, 0, a.w, a.h);
+    a.tints.set(hex, c);
+  }
+  return a.tints.get(hex);
+}
+
+function drawOne(ctx, a, w, h, fit, m, small, crop, box, back) {
   if (!a) return;
-  const src = a.kind === 'video' ? a.el : (small && a.small) || a.img;
+  const src = a.kind === 'video' ? a.el : tinted(a, box.tint, back) || (small && a.small) || a.img;
   if (!src) return;
   if (a.kind === 'video' && a.el.readyState < 2) return;
-  const { dw, dh, ox, oy } = placeMedia(a, w, h, fit, crop);
+  const { dw, dh, ox, oy } = placeMedia(a, w, h, fit, crop, box.pad);
   ctx.save();
   ctx.translate(w / 2 + m.ix + ox, h / 2 + m.iy + oy);
   ctx.scale(m.iz, m.iz);
@@ -481,6 +520,7 @@ function drawTextLines(ctx, lay, box, t, still, w) {
 export function drawBoxContent(ctx, S, box, w, h, assets, colors, { t = 0, still = false, instant = false, small = false, showIndex = null } = {}) {
   const fill = fillOf(box, colors);
   let autoInk = colors.ink;
+  const back = fill || bgAverage(S.bg);
   if (box.type === 'media') {
     if (box.fit === 'contain' && fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w, h); }
     const m = mediaMotion(box, t, w, h, still || instant);
@@ -488,18 +528,27 @@ export function drawBoxContent(ctx, S, box, w, h, assets, colors, { t = 0, still
     const cur = assets.get(box.media[st.k]);
     const nxt = assets.get(box.media[st.next]);
     const cc = cropOf(box, box.media[st.k]), cn = cropOf(box, box.media[st.next]);
-    if (!st.p) drawOne(ctx, cur, w, h, box.fit, m, small, cc);
+    if (!st.p) drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back);
     else if (box.show.mode === 'fade') {
-      drawOne(ctx, cur, w, h, box.fit, m, small, cc);
-      ctx.save(); ctx.globalAlpha = st.p; drawOne(ctx, nxt, w, h, box.fit, m, small, cn); ctx.restore();
+      drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back);
+      ctx.save(); ctx.globalAlpha = st.p; drawOne(ctx, nxt, w, h, box.fit, m, small, cn, box, back); ctx.restore();
     } else {
       const vertical = box.show.mode === 'scroll';
       const ox = vertical ? 0 : -st.p * w, oy = vertical ? -st.p * h : 0;
-      ctx.save(); ctx.translate(ox, oy); drawOne(ctx, cur, w, h, box.fit, m, small, cc); ctx.restore();
-      ctx.save(); ctx.translate(ox + (vertical ? 0 : w), oy + (vertical ? h : 0)); drawOne(ctx, nxt, w, h, box.fit, m, small, cn); ctx.restore();
+      ctx.save(); ctx.translate(ox, oy); drawOne(ctx, cur, w, h, box.fit, m, small, cc, box, back); ctx.restore();
+      ctx.save(); ctx.translate(ox + (vertical ? 0 : w), oy + (vertical ? h : 0)); drawOne(ctx, nxt, w, h, box.fit, m, small, cn, box, back); ctx.restore();
     }
     if (!box.layers.length) return null;
     autoInk = '#FFFFFF';
+  } else if (box.swatches && S.brand && S.brand.colors.length) {
+    // stripes along the longer side; the edges are rounded up so no line shows between them
+    const cs = S.brand.colors, n = cs.length, across = w >= h;
+    cs.forEach((c, i) => {
+      ctx.fillStyle = c;
+      const a = Math.floor(((across ? w : h) * i) / n), b = Math.ceil(((across ? w : h) * (i + 1)) / n);
+      if (across) ctx.fillRect(a, 0, b - a, h); else ctx.fillRect(0, a, w, b - a);
+    });
+    autoInk = inkOn(cs[0]);
   } else if (fill) {
     ctx.fillStyle = fill;
     ctx.fillRect(0, 0, w, h);

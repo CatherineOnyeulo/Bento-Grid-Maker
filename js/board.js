@@ -139,7 +139,7 @@ export class Board {
     if (!asset) return;
     const r = b.to;
     const c0 = p.c0;
-    const { dw, dh } = placeMedia(asset, r.w, r.h, b.box.fit, c0);
+    const { dw, dh } = placeMedia(asset, r.w, r.h, b.box.fit, c0, b.box.pad);
     const dx = (e.clientX - p.sx) / this.scale, dy = (e.clientY - p.sy) / this.scale;
     const fx = dw > r.w + 0.5 ? clamp(c0[0] - dx / (dw - r.w), 0, 1) : c0[0];
     const fy = dh > r.h + 0.5 ? clamp(c0[1] - dy / (dh - r.h), 0, 1) : c0[1];
@@ -221,7 +221,8 @@ export class Board {
       b.idx = i;
       b.key = '';
       b.el.style.borderRadius = `${g.radius}px`;
-      const what = box.type === 'text' ? `Text: ${box.layers.map((l) => l.text).join(' / ').slice(0, 80) || 'empty'}` : `${box.media.length > 1 ? `Slideshow of ${box.media.length}` : 'Picture'}`;
+      const logo = box.type === 'media' && this.assets.get(box.media[0])?.role;
+      const what = logo ? 'Logo' : box.swatches ? 'Your brand colours' : box.type === 'text' && !box.layers.length ? 'Colour box' : box.type === 'text' ? `Text: ${box.layers.map((l) => l.text).join(' / ').slice(0, 80) || 'empty'}` : `${box.media.length > 1 ? `Slideshow of ${box.media.length}` : 'Picture'}`;
       b.el.setAttribute('aria-label', `${what}. Box ${i + 1} of ${list.length}. Arrow keys swap it with a neighbour. Delete removes it.`);
     });
     this.count = list.length;
@@ -564,7 +565,7 @@ export class Board {
     if (!asset) return false;
     const r = b.cur;
     const crop = cropOf(b.box, a.mid);
-    const { dw, dh, ox, oy } = placeMedia(asset, r.w, r.h, b.box.fit, crop);
+    const { dw, dh, ox, oy } = placeMedia(asset, r.w, r.h, b.box.fit, crop, b.box.pad);
     const gx = r.x + r.w / 2 + ox - dw / 2, gy = r.y + r.h / 2 + oy - dh / 2;
     const st = this.ghost.style;
     st.transform = `translate(${gx}px, ${gy}px)`;

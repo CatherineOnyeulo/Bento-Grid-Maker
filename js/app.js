@@ -1,9 +1,10 @@
 import { hydrateIcons, setIcon, svg } from './icons.js';
 import {
-  loadState, saveState, sanitize, SIZES, SIZE_USE, LIMITS, LAYOUTS, PATTERNS, MEDIA_MOTIONS, TEXT_MOTIONS, POS,
+  loadState, saveState, sanitize, SIZES, SIZE_USE, LIMITS, BRAND_COLORS, LAYOUTS, PATTERNS, MEDIA_MOTIONS, TEXT_MOTIONS, POS,
   getPref, setPref, putBlob, getBlob, allBlobKeys, delBlob, newMediaBox, newTextBox, newLayer,
 } from './store.js';
 import { computePlacement, geometry, boardBoxes, signature, LAYOUT_INFO, overlap } from './layout.js';
+import { readLogo, kitColors, brandBoxes, BRAND_SET } from './brand.js';
 import { DESIGNED, isDesigned, designedValid, designLimits, rowsAndCols, MIN } from './designed.js';
 import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP } from './draw.js';
@@ -28,6 +29,7 @@ let pendingTarget = null; // where files from the device go (replace, add to box
 const NEUTRALS = ['#FFFFFF', '#F7F4EE', '#EDE9E2', '#D8CFC2', '#8A8F98', '#2B2B2E', '#141516'];
 const MOTION_NAMES = { none: 'None', zoom: 'Slow zoom', pan: 'Pan', float: 'Float', pulse: 'Pulse', marquee: 'Marquee', typewriter: 'Typewriter', rise: 'Rise in' };
 const getBox = (id = selected) => S.boxes.find((b) => b.id === id) || null;
+const pictures = () => S.library.filter((m) => !m.role); // the logo files have their own place, in Brand
 const libItem = (id) => S.library.find((m) => m.id === id) || null;
 
 /* ================= saving + undo ================= */
@@ -330,7 +332,7 @@ async function normalize(file) {
     const c = document.createElement('canvas');
     c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    const type = file.type === 'image/jpeg' || /hei[cf]/.test(file.type) ? 'image/jpeg' : 'image/png'; // keep see-through parts
     const blob = await new Promise((r) => c.toBlob(r, type, 0.92));
     return { blob, w: c.width, h: c.height };
   } finally { URL.revokeObjectURL(url); }
@@ -595,7 +597,7 @@ const mq = matchMedia('(min-width: 1100px)');
 let activeTab = 'pictures';
 let lastTool = 'pictures';
 const panel = (name) => $(`.panel[data-panel="${name}"]`);
-const ALL_PANELS = ['box', 'pictures', 'layout', 'board', 'text', 'background', 'motion'];
+const ALL_PANELS = ['box', 'pictures', 'layout', 'board', 'brand', 'text', 'background', 'motion'];
 
 // Panels that are not shown wait here, still in the page, so their controls stay up to date.
 const store = document.createElement('div');
@@ -619,6 +621,10 @@ function placePanels() {
   }
   $$('.rail-btn').forEach((b) => b.setAttribute('aria-current', String(b.dataset.tool === lastTool)));
   $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === activeTab)));
+  if (!mq.matches) { // seven tabs do not all fit on a small phone
+    const bar = $('.tabs'), on = $(`.tab[data-tab="${activeTab}"]`);
+    if (on && !on.hidden) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  }
   requestAnimationFrame(fitBoard);
 }
 function enter(el) {
@@ -718,7 +724,7 @@ function renderLibrary() {
   const ul = $('#thumbs');
   const used = new Set(S.boxes.flatMap((b) => b.media));
   const existing = new Map($$('.thumb', ul).map((li) => [li.dataset.lib, li]));
-  for (const m of S.library) {
+  for (const m of pictures()) {
     let li = existing.get(m.id);
     if (!li) {
       li = document.createElement('li');
@@ -741,9 +747,10 @@ function renderLibrary() {
     ul.append(li);
   }
   for (const li of existing.values()) li.remove();
-  const onBoard = S.library.filter((m) => used.has(m.id)).length;
-  $('#picCount').textContent = S.library.length ? `${onBoard} of ${S.library.length} on board` : '0';
-  $('#libNote').hidden = !S.library.length;
+  const pics = pictures();
+  const onBoard = pics.filter((m) => used.has(m.id)).length;
+  $('#picCount').textContent = pics.length ? `${onBoard} of ${pics.length} on board` : '0';
+  $('#libNote').hidden = !pics.length;
 }
 
 const sampleThumbs = [];
@@ -911,7 +918,7 @@ function renderTextPanel() {
   const full = S.boxes.length >= LIMITS.boxes;
   $$('.style-btn', grid).forEach((b) => (b.disabled = full));
   drawStylePreviews();
-  const texts = boardBoxes(S).filter((b) => b.type === 'text');
+  const texts = boardBoxes(S).filter((b) => b.type === 'text' && b.layers.length);
   $('#textCount').textContent = `${texts.length} text box${texts.length === 1 ? '' : 'es'}`;
   const ul = $('#textList');
   ul.replaceChildren(...texts.map((b) => {
@@ -1075,16 +1082,23 @@ function renderBox(rebuild = false) {
   const c = boxControls();
   const isText = b.type === 'text';
   const kinds = b.media.map((id) => libItem(id)?.kind);
-  $('#hBox').textContent = isText ? 'Text box' : b.media.length > 1 ? `Slideshow · ${b.media.length}` : kinds[0] === 'video' ? 'Video box' : 'Picture box';
+  const isLogo = !isText && !!libItem(b.media[0])?.role;
+  $('#hBox').textContent = isLogo ? 'Logo box' : isText && !b.layers.length ? (b.swatches ? 'Your colours' : 'Colour box') : isText ? 'Text box' : b.media.length > 1 ? `Slideshow · ${b.media.length}` : kinds[0] === 'video' ? 'Video box' : 'Picture box';
   $$('.panel[data-panel="box"] [data-for]').forEach((el) => (el.hidden = el.dataset.for !== b.type));
   renderBoxSize();
 
   if (!isText) {
-    $('#mediaTitle').textContent = b.media.length > 1 ? 'In this box' : kinds[0] === 'video' ? 'Video' : 'Picture';
+    $('#padCtl').hidden = b.fit !== 'contain';
+    const pr = $('#padRange'); pr.value = Math.round((b.pad || 0) * 100); setFill(pr); $('#padVal').textContent = `${Math.round((b.pad || 0) * 100)}%`;
+    $('#tintCtl').hidden = !isLogo;
+    const tint = b.tint === null ? 'own' : b.tint === 'auto' ? 'auto' : b.tint === '#FFFFFF' ? 'white' : 'dark';
+    $$('#tintSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tint === tint)));
+    $('#mediaTitle').textContent = isLogo ? 'Logo' : b.media.length > 1 ? 'In this box' : kinds[0] === 'video' ? 'Video' : 'Picture';
     const strip = $('#mediaStrip');
     strip.replaceChildren(...b.media.map((id, i) => {
       const li = document.createElement('li');
       li.append(mediaThumb(assets.get(id), libItem(id)?.kind));
+      li.classList.toggle('logo', !!libItem(id)?.role);
       const acts = document.createElement('div');
       acts.className = 'mini-acts';
       acts.innerHTML = `<button type="button" data-a="mv" aria-label="Move this picture in the box" title="Move in box">${svg('move', 13, 2)}</button><button type="button" data-a="rep" aria-label="Replace this one" title="Replace">${svg('refresh', 13, 2)}</button>${b.media.length > 1 ? `<button type="button" data-a="rm" aria-label="Take this one out" title="Take out">${svg('x', 13, 2.25)}</button>` : ''}`;
@@ -1386,6 +1400,192 @@ function showCellMenu(c, r, x, y) {
   ], x, y);
 }
 
+/* ================= brand kit ================= */
+const brandFile = document.createElement('input');
+brandFile.type = 'file';
+brandFile.accept = 'image/*,.svg';
+let brandSlot = 'logo';
+const roomLeft = () => LIMITS.boxes - S.boxes.length;
+
+function setBrandAsset(slot, id) {
+  const old = S.brand[slot];
+  S.brand[slot] = id;
+  if (!old) return;
+  for (const b of S.boxes) {
+    if (!b.media.includes(old)) continue;
+    b.media = id ? b.media.map((m) => (m === old ? id : m)) : b.media.filter((m) => m !== old);
+    if (!b.media.length) removeBoxData(b.id);
+  }
+  if (selected && !getBox()) select(null);
+}
+function brandChanged() {
+  relayout();
+  refresh('glide');
+  board.redrawAll();
+  commit();
+  updatePalette();
+}
+async function addLogo(file, slot) {
+  const card = $(`.logo-slot[data-slot="${slot}"]`);
+  card.classList.add('busy');
+  try {
+    const { clean, whole } = await readLogo(file);
+    const name = (file.name || '').replace(/\.[^.]+$/, '') || 'Logo';
+    const put = async (f, role) => {
+      const id = 'img_' + uid();
+      const a = await loadAsset(id, f.blob, 'image');
+      a.role = role;
+      try { await putBlob(id, f.blob); } catch (e) { blobsOk = false; }
+      return { id, kind: 'image', w: a.w, h: a.h, name, dur: 0, sample: false, role };
+    };
+    const main = await put(clean || whole, slot);
+    main.pair = null;
+    S.library.push(main);
+    if (clean && whole) { // both kept, so taking the background out can be undone
+      const other = await put(whole, 'whole');
+      main.pair = other.id; other.pair = main.id;
+      S.library.push(other);
+    }
+    setBrandAsset(slot, main.id);
+    if (!S.brand.colors.length) S.brand.colors = kitColors(paletteFor([main.id]));
+    brandChanged();
+    toast(clean && whole ? 'Logo added, background taken out' : slot === 'icon' ? 'Icon added' : 'Logo added');
+  } catch (e) { toast('That file couldn’t be read. Try a PNG or SVG.'); }
+  card.classList.remove('busy');
+}
+// Colours used on the board follow the kit: change the kit colour and every place that uses it changes too.
+function placesOf(hex) {
+  const out = [];
+  const see = (o, k) => { if (o[k] === hex) out.push((v) => { o[k] = v; }); };
+  for (const k of ['c1', 'c2', 'c3', 'pcolor']) see(S.bg, k);
+  for (const b of S.boxes) { see(b, 'fill'); see(b, 'tint'); for (const l of b.layers) see(l, 'color'); }
+  return out;
+}
+function addBrandBoxes(keys) {
+  const made = brandBoxes(S).filter((x) => keys.includes(x.key));
+  if (!made.length) return;
+  const room = roomLeft();
+  if (room <= 0) { toast(`The board holds ${LIMITS.boxes} boxes. Delete one first.`); return; }
+  const add = made.slice(0, room);
+  for (const { box } of add) { S.boxes.push(box); S.order.push(box.id); }
+  brandChanged();
+  toast(add.length < made.length ? `Only ${add.length} fitted. The board holds ${LIMITS.boxes} boxes.` : `${add.length > 1 ? `${add.length} boxes` : made[0].label} added`, { label: 'Undo', run: undo });
+}
+function renderBrand() {
+  const br = S.brand;
+  for (const slot of ['logo', 'icon']) {
+    const el = $(`.logo-slot[data-slot="${slot}"]`);
+    const a = br[slot] && assets.get(br[slot]);
+    el.classList.toggle('has', !!a);
+    const img = $('img', el);
+    img.hidden = !a;
+    if (a && img.src !== a.url) img.src = a.url;
+    $('.logo-add', el).hidden = !!a;
+    $('.logo-pick', el).setAttribute('aria-label', a ? `Change your ${slot}` : `Add your ${slot}`);
+    $('.logo-del', el).hidden = !a;
+  }
+  const cut = $('#logoCut'), pair = libItem(br.logo)?.pair;
+  cut.closest('.ctl-row').hidden = !(pair && assets.has(pair));
+  cut.setAttribute('aria-checked', String(libItem(br.logo)?.role !== 'whole'));
+  $('#brandNameRow').hidden = !!br.logo;
+  if (document.activeElement !== $('#brandName')) $('#brandName').value = br.name;
+
+  const row = $('#brandColors');
+  row.replaceChildren(...br.colors.map((hex, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<label class="brand-color"><input type="color"></label><button type="button" class="brand-color-del">${svg('x', 11, 2.5)}</button>`;
+    const lab = $('label', li), inp = $('input', li), del = $('button', li);
+    lab.style.background = hex;
+    lab.title = hex;
+    inp.value = hex.toLowerCase();
+    inp.setAttribute('aria-label', `Brand colour ${i + 1}, ${hex}. Change it`);
+    let places = null;
+    inp.addEventListener('input', () => {
+      if (!places) places = placesOf(S.brand.colors[i]);
+      const v = inp.value.toUpperCase();
+      S.brand.colors[i] = v;
+      places.forEach((f) => f(v));
+      lab.style.background = v;
+      board.refresh(); board.drawBg(); board.redrawAll();
+    });
+    inp.addEventListener('change', () => { places = null; board.redrawAll(); commit(); renderAll(); updatePalette(); });
+    del.setAttribute('aria-label', `Remove brand colour ${i + 1}`);
+    del.addEventListener('click', () => { S.brand.colors.splice(i, 1); board.redrawAll(); commit(); renderAll(); updatePalette(); });
+    return li;
+  }));
+  if (br.colors.length < BRAND_COLORS) {
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" class="brand-color-add" aria-label="Add a brand colour" title="Add a colour">${svg('plus', 16, 2)}</button>`;
+    $('button', li).addEventListener('click', () => {
+      const next = [...paletteFor(pictures().map((m) => m.id)), '#C8F135', '#2F55F5', '#E8552D', '#101114', '#F5F3EE', '#7A5CF0'].find((c) => !S.brand.colors.includes(c));
+      S.brand.colors.push(next);
+      board.redrawAll(); commit(); renderAll(); updatePalette();
+    });
+    row.append(li);
+  }
+  $('#brandColorNote').textContent = br.colors.length ? `Tap a colour to change it. Boxes using it change too. Up to ${BRAND_COLORS}.` : `Added from your logo, or pick your own. Up to ${BRAND_COLORS}.`;
+  $('#brandFromPics').hidden = !(br.logo || pictures().some((m) => m.kind === 'image'));
+  $('#brandFromPics').textContent = br.logo ? 'Take from my logo' : 'Take from my pictures';
+
+  const made = brandBoxes(S);
+  $('#brandMake').hidden = !made.length;
+  $('#brandHint').hidden = !!made.length;
+  $('#brandSet').disabled = roomLeft() <= 0;
+  $('#brandMakeNote').textContent = roomLeft() <= 0 ? `The board is full (${LIMITS.boxes} boxes). Delete a box to add one of these.` : 'Tap one to add it. A set adds your logo, icon and colours.';
+  const colors = boardInk(S.bg);
+  $('#brandTiles').replaceChildren(...made.map(({ key, label, box }) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'style-btn';
+    el.dataset.key = key;
+    el.disabled = roomLeft() <= 0;
+    el.setAttribute('aria-label', `Add to the board: ${label}`);
+    const c = document.createElement('canvas');
+    c.width = 400; c.height = 200;
+    const x = c.getContext('2d');
+    drawBoxContent(x, S, box, 400, 200, assets, colors, { still: true });
+    const s = document.createElement('span');
+    s.textContent = label;
+    el.append(c, s);
+    el.addEventListener('click', () => addBrandBoxes([key]));
+    return el;
+  }));
+}
+function bindBrand() {
+  for (const el of $$('.logo-slot')) {
+    const slot = el.dataset.slot;
+    $('.logo-pick', el).addEventListener('click', () => { brandSlot = slot; brandFile.click(); });
+    $('.logo-del', el).addEventListener('click', () => { setBrandAsset(slot, null); brandChanged(); toast(`${slot === 'icon' ? 'Icon' : 'Logo'} removed`, { label: 'Undo', run: undo }); });
+  }
+  brandFile.addEventListener('change', () => { if (brandFile.files[0]) addLogo(brandFile.files[0], brandSlot); brandFile.value = ''; });
+  $('#logoCut').addEventListener('click', () => {
+    const now = libItem(S.brand.logo), other = now && libItem(now.pair);
+    if (!other) return;
+    setBrandAsset('logo', other.id);
+    brandChanged();
+  });
+  $('#brandName').addEventListener('input', (e) => { S.brand.name = e.target.value; commitSoon(); });
+  $('#brandName').addEventListener('change', () => { if (S.brand.name.trim() && !S.brand.colors.length) S.brand.colors = kitColors(paletteFor(pictures().map((m) => m.id))); commit(); renderAll(); updatePalette(); });
+  $('#brandFromPics').addEventListener('click', () => {
+    const old = S.brand.colors;
+    const next = kitColors(paletteFor(S.brand.logo ? [S.brand.logo] : pictures().map((m) => m.id)));
+    const moves = old.map((c, i) => [placesOf(c), next[i] || c]);
+    S.brand.colors = next;
+    moves.forEach(([fs, v]) => fs.forEach((f) => f(v)));
+    board.refresh(); board.drawBg(); board.redrawAll(); commit(); renderAll(); updatePalette();
+  });
+  $('#brandSet').addEventListener('click', () => addBrandBoxes(BRAND_SET));
+  const pr = $('#padRange');
+  pr.addEventListener('input', () => { const b = getBox(); if (!b) return; b.pad = +pr.value / 100; setFill(pr); $('#padVal').textContent = `${pr.value}%`; board.refresh(); board.redrawAll(); });
+  pr.addEventListener('change', () => commit());
+  $$('#tintSeg button').forEach((t) => t.addEventListener('click', () => {
+    const b = getBox();
+    if (!b) return;
+    b.tint = { auto: 'auto', own: null, white: '#FFFFFF', dark: '#141516' }[t.dataset.tint];
+    board.refresh(); board.redrawAll(); commit(); renderBox();
+  }));
+}
+
 /* ================= picker: replace / add / cell / background ================= */
 const pick = $('#pickDialog');
 let pickTarget = null;
@@ -1406,7 +1606,7 @@ function openPicker(target) {
   const titles = { replace: 'Replace with…', addTo: 'Add to this box', cell: 'Put in this spot', bg: 'Background picture' };
   $('#pickTitle').textContent = titles[target.kind];
   const imagesOnly = target.kind === 'bg';
-  $('#pickLib').replaceChildren(...S.library.filter((m) => !imagesOnly || m.kind === 'image').map((m) => {
+  $('#pickLib').replaceChildren(...pictures().filter((m) => !imagesOnly || m.kind === 'image').map((m) => {
     const li = pickItem(`Use ${m.name}`, mediaThumb(assets.get(m.id), m.kind), () => { pick.close(); useLibFor(m.id, target); });
     if (m.kind === 'video') li.insertAdjacentHTML('beforeend', `<span class="kind-tag">${svg('video', 11, 2)}Video</span>`);
     return li;
@@ -1444,8 +1644,8 @@ function paletteFor(ids) {
   try { return paletteFrom(entries); } catch (e) { return []; }
 }
 const updatePalette = debounce(() => {
-  const used = [...new Set(S.boxes.flatMap((b) => b.media))];
-  palette = paletteFor(used.length ? used : S.library.map((m) => m.id));
+  const used = [...new Set(S.boxes.flatMap((b) => b.media))].filter((id) => !libItem(id)?.role);
+  palette = [...new Set([...S.brand.colors, ...paletteFor(used.length ? used : pictures().map((m) => m.id))])].slice(0, 9);
   renderBackground();
   if (selected) renderBox();
 }, 150);
@@ -1463,6 +1663,7 @@ function renderAll() {
   renderTextPanel();
   renderBackground();
   renderMotion();
+  renderBrand();
   if (selected) renderBox();
 }
 
@@ -1664,6 +1865,7 @@ function openDownload() {
 /* ================= wiring ================= */
 function bind() {
   bindTyping();
+  bindBrand();
   // Click the empty space (around the board, or the board between boxes) to deselect.
   let downAt = null, wasAdjusting = false, wasMenu = false;
   window.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; wasAdjusting = !!board.adjust; wasMenu = ctxOpen; }, true);
@@ -1709,6 +1911,8 @@ function bind() {
   window.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
+    const slot = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('.logo-slot')).find(Boolean);
+    if (slot && e.dataTransfer.files[0]) { dragDepth = 0; veil.classList.remove('on'); addLogo(e.dataTransfer.files[0], slot.dataset.slot); return; }
     dragDepth = 0;
     veil.classList.remove('on');
     addFiles(e.dataTransfer.files, null);
@@ -1736,7 +1940,7 @@ function bind() {
   $$('#bgTypeSeg button').forEach((b) => b.addEventListener('click', () => {
     S.bg.type = b.dataset.bg;
     if (S.bg.type === 'image' && !S.bg.imageId) {
-      const firstImg = S.library.find((m) => m.kind === 'image');
+      const firstImg = pictures().find((m) => m.kind === 'image');
       if (firstImg) { S.bg.imageId = firstImg.id; S.bg.blur = 24; S.bg.shade = 0.2; const pal = paletteFor([firstImg.id]); if (pal[0]) S.bg.c1 = pal[0]; }
       else openPicker({ kind: 'bg' });
     }
@@ -1851,7 +2055,7 @@ async function init() {
   const missing = new Set();
   const bring = async (m) => {
     const b = await getBlob(m.id);
-    if (b) await loadAsset(m.id, b, m.kind); else missing.add(m.id);
+    if (b) { const a = await loadAsset(m.id, b, m.kind); if (m.role) a.role = m.role; } else missing.add(m.id);
   };
   const retry = [];
   await Promise.all(S.library.map((m) => bring(m).catch(() => retry.push(m))));
@@ -1861,6 +2065,9 @@ async function init() {
     S.library = S.library.filter((m) => !missing.has(m.id));
     S = sanitize(S);
   }
+  // logo files that were swapped out or removed in an earlier visit
+  const inUse = new Set([S.brand.logo, S.brand.icon, ...S.boxes.flatMap((b) => b.media)]);
+  S.library = S.library.filter((m) => !m.role || inUse.has(m.id) || inUse.has(m.pair));
   if (!placementValid()) relayout();
   lastSnap = JSON.stringify(S);
   saveState(S);

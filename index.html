@@ -56,6 +56,7 @@
     <nav class="rail" aria-label="Tools">
       <button type="button" class="rail-btn" data-tool="pictures" title="Pictures"><i data-icon="image" data-size="20"></i><span>Pictures</span></button>
       <button type="button" class="rail-btn" data-tool="layout" title="Layout"><i data-icon="layout" data-size="20"></i><span>Layout</span></button>
+      <button type="button" class="rail-btn" data-tool="brand" title="Brand"><i data-icon="badge" data-size="20"></i><span>Brand</span></button>
       <button type="button" class="rail-btn" data-tool="text" title="Text"><i data-icon="type" data-size="20"></i><span>Text</span></button>
       <button type="button" class="rail-btn" data-tool="background" title="Background"><i data-icon="palette" data-size="20"></i><span>Background</span></button>
       <button type="button" class="rail-btn" data-tool="motion" title="Motion"><i data-icon="sparkles" data-size="20"></i><span>Motion</span></button>
@@ -99,6 +100,7 @@
       <button type="button" class="tab" role="tab" data-tab="box" hidden><i data-icon="pencil" data-size="20"></i><span>Box</span></button>
       <button type="button" class="tab" role="tab" data-tab="pictures"><i data-icon="image" data-size="20"></i><span>Pictures</span></button>
       <button type="button" class="tab" role="tab" data-tab="layout"><i data-icon="layout" data-size="20"></i><span>Layout</span></button>
+      <button type="button" class="tab" role="tab" data-tab="brand"><i data-icon="badge" data-size="20"></i><span>Brand</span></button>
       <button type="button" class="tab" role="tab" data-tab="text"><i data-icon="type" data-size="20"></i><span>Text</span></button>
       <button type="button" class="tab" role="tab" data-tab="background"><i data-icon="palette" data-size="20"></i><span>Background</span></button>
       <button type="button" class="tab" role="tab" data-tab="motion"><i data-icon="sparkles" data-size="20"></i><span>Motion</span></button>
@@ -130,6 +132,40 @@
     <div class="layouts" id="layoutGrid" role="group" aria-label="Layouts"></div>
     <button class="btn btn-secondary" id="shuffleBtn3" type="button"><i data-icon="shuffle" class="spin-icon"></i><span>Shuffle this layout</span></button>
     <p class="note">Resized boxes stay where you put them. Pick a layout again to start fresh.</p>
+  </section>
+
+  <section class="panel" data-panel="brand" aria-labelledby="hBrand">
+    <div class="panel-head"><h2 id="hBrand">Brand</h2></div>
+    <div class="logo-slots">
+      <div class="logo-slot" data-slot="logo">
+        <button type="button" class="logo-pick"><img alt="" hidden><span class="logo-add"><i data-icon="upload" data-size="18"></i><strong>Add your logo</strong></span></button>
+        <button type="button" class="logo-del" aria-label="Remove your logo" title="Remove"><i data-icon="trash" data-size="13" data-stroke="2"></i></button>
+      </div>
+      <div class="logo-slot" data-slot="icon">
+        <button type="button" class="logo-pick"><img alt="" hidden><span class="logo-add"><i data-icon="plus" data-size="18"></i><strong>Icon</strong></span></button>
+        <button type="button" class="logo-del" aria-label="Remove your icon" title="Remove"><i data-icon="trash" data-size="13" data-stroke="2"></i></button>
+      </div>
+    </div>
+    <p class="note">PNG or SVG works best. The icon is optional. Both stay on your device.</p>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>Take out the background</span><small>the plain colour behind your logo</small></div>
+      <button type="button" class="switch" role="switch" id="logoCut" aria-checked="true" aria-label="Take out the logo’s background"><span></span></button>
+    </div>
+    <div class="field-group" id="brandNameRow">
+      <label class="mini-label" for="brandName">No logo file? Use your name</label>
+      <input class="input" id="brandName" type="text" maxlength="40" placeholder="Brand name" autocomplete="off">
+    </div>
+    <div class="block">
+      <div class="row-head"><h3 class="block-title">Colours</h3><button class="link-btn" type="button" id="brandFromPics">Take from my logo</button></div>
+      <ul class="brand-colors" id="brandColors" aria-label="Brand colours"></ul>
+      <p class="note" id="brandColorNote"></p>
+    </div>
+    <div class="block" id="brandMake">
+      <div class="row-head"><h3 class="block-title">Brand boxes</h3><button class="btn btn-line btn-sm" type="button" id="brandSet"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add a set</span></button></div>
+      <p class="note" id="brandMakeNote"></p>
+      <div class="styles" id="brandTiles" role="group" aria-label="Brand boxes"></div>
+    </div>
+    <p class="note" id="brandHint">Add a logo, a name or a colour, and ready-made brand boxes appear here.</p>
   </section>
 
   <section class="panel" data-panel="text" aria-labelledby="hText">
@@ -308,6 +344,19 @@
           <div class="slider-head"><label for="cropZoom">Zoom</label><output class="mono" id="cropZoomVal">100%</output></div>
           <input type="range" id="cropZoom" min="100" max="400" step="5" value="100">
         </div>
+      </div>
+      <div class="crop-ctl" id="tintCtl">
+        <span class="mini-label">Logo colour</span>
+        <div class="seg seg-4" id="tintSeg" role="group" aria-label="Logo colour">
+          <button type="button" data-tint="auto">Auto</button>
+          <button type="button" data-tint="own">Own</button>
+          <button type="button" data-tint="white">White</button>
+          <button type="button" data-tint="dark">Dark</button>
+        </div>
+      </div>
+      <div class="slider" id="padCtl">
+        <div class="slider-head"><label for="padRange">Space around</label><output class="mono" id="padVal">0%</output></div>
+        <input type="range" id="padRange" min="0" max="40" step="1" value="0">
       </div>
       <div id="containFill"></div>
       <div class="show-opts" id="showOpts">

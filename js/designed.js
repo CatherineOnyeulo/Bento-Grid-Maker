@@ -183,22 +183,27 @@ function showcasePlan(rnd, n, aspect) {
 }
 
 /* ---------- which box goes where ---------- */
+const roleOf = (S, box) => (box.type === 'media' ? S.library.find((x) => x.id === box.media[0])?.role : null);
+// logos, colours and words: never in the big place, which is for a picture
+const quiet = (S, box) => box.type === 'text' || !!roleOf(S, box);
 function targetOf(S, box) {
   if (box.type === 'text') { const [w, h] = box.span || [2, 1]; return w > h ? 2 : h > w ? 0.6 : 1.1; }
   const m = S.library.find((x) => x.id === box.media[0]);
+  if (m && m.role) return Math.max(1, Math.min(2.2, m.w / m.h)); // a logo has space around it
   return m ? (m.w || 1) / (m.h || 1) : 1;
 }
 function assign(S, boxes, rects, heroAt, W, H, C, R, rnd) {
   const n = boxes.length;
   const px = rects.map(([, , w, h]) => ({ a: (w * W / C) / (h * H / R), area: (w * h) / (C * R) }));
   const cost = boxes.map((b) => {
-    const t = targetOf(S, b), text = b.type === 'text';
+    const t = targetOf(S, b), text = quiet(S, b), plain = b.type === 'text' && !b.layers.length;
     return px.map((p, i) => {
       const off = Math.abs(Math.log(p.a / t));
       let v = off * off * (text ? 0.6 : 1);
       if (i === heroAt && text) v += 4; // the big place is for a picture
       if (text && p.a < 0.8 && t > 1) v += 0.5;
-      if (text) v += Math.max(0, 0.05 - p.area) * 12 + Math.max(0, p.area - 0.2) * 3;
+      if (plain) v += p.area * 5; // colour boxes stay small
+      else if (text) v += Math.max(0, 0.05 - p.area) * 12 + Math.max(0, p.area - 0.2) * 3;
       return v + rnd() * 0.12;
     });
   });

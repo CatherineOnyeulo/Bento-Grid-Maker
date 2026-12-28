@@ -45,6 +45,13 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Fonts: a curated set to pick from; the board default is a sans (Geist), never a serif imposed by the app.
 - No automatic counts on the board (e.g. "6 pieces of work"). Only text the user writes appears.
 
+**Brand**
+- Add a logo (and an icon, if there is one), or just type the brand name. Up to six brand colours, taken from the logo or the pictures, or picked by hand.
+- These make ready-made boxes: logo, icon, logo on light, your colours, one colour. Add one at a time or as a set; they move, resize and delete like any other box.
+- A plain background behind the logo is taken out by itself, with a switch to bring it back.
+- The logo turns white or dark by itself where its own colours would get lost; each logo box can also be set to its own colours, white or dark, and has a "Space around" slider.
+- Changing a brand colour changes it everywhere it is used on the board.
+
 **Board**
 - Four sizes: **1:1, 4:5, 9:16, 16:9**.
 - Columns (2–6), rows (auto, or 2–10), gap, corner roundness.
@@ -80,10 +87,15 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 
 ## Decisions (settled with the owner)
 
+2026-12-28, sixth round (brand kit):
+- **The brand kit is its own tool, "Brand".** One kit per board, saved in the browser. The logo files stay out of the picture library.
+- **Logo, colour and text boxes never take the "one big picture" place** in a designed layout.
+- **Next:** brand-colour backgrounds with space around see-through pictures.
+
 2026-12-28, fifth round (boards should look designed, not like a collage; from the owner's brand-presentation references):
 - **All three designed layouts are built: Rows, Staggered, Showcase.** They come first in the Layout panel; new boards start on Rows.
 - **Designed layouts use a fine grid** (12 cells across, 20 on a slide), so box widths can differ from row to row. The Columns and Rows limits are shown where the layout uses them.
-- **Next:** a brand kit (logo and colours make logo and colour boxes), then brand-colour backgrounds with space around see-through pictures. Nothing overlaps the grid.
+- Nothing overlaps the grid.
 
 2026-12-28, fourth round (from testing on a phone):
 - **No box is ever hidden.** If space runs out, other boxes shrink, then rows are added, then the oldest hand-made sizes give way.

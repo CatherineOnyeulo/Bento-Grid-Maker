@@ -11,6 +11,7 @@ export const SIZES = {
   '16:9': [1920, 1080],
 };
 export const SIZE_USE = { '1:1': 'square post', '4:5': 'portrait post', '9:16': 'story', '16:9': 'slide' };
+export const BRAND_COLORS = 6;
 export const LIMITS = { cols: [2, 6], rows: [2, 10], boxes: 12, gap: [0, 48], radius: [0, 64] };
 
 export const LAYOUTS = ['rows', 'staggered', 'showcase', 'fit', 'mosaic', 'columns', 'hero', 'spotlight', 'banner', 'split', 'even', 'stagger'];
@@ -43,6 +44,7 @@ export function defaultState() {
     radius: 24,
     font: 'geist',
     bg: defaultBg(),
+    brand: { name: '', logo: null, icon: null, colors: [] },
     intro: 'settle',
     seed: 1,
     library: [],
@@ -115,6 +117,9 @@ function cleanBox(b, libIds) {
     }
     if (Object.keys(crop).length) out.crop = crop;
   }
+  out.pad = clamp(+b.pad || 0, 0, 0.4); // space around a picture that shows whole
+  out.tint = b.tint === null || b.tint === undefined ? null : b.tint === 'auto' ? 'auto' : colorOrNull(b.tint); // logos only
+  if (type === 'text' && b.swatches) out.swatches = true; // stripes of the brand colours
   if (Array.isArray(b.span)) out.span = [clamp(+b.span[0] || 1, 1, 6), clamp(+b.span[1] || 1, 1, 10)];
   if (type === 'media' && !out.media.length) return null;
   return out;
@@ -198,8 +203,15 @@ export function sanitize(s) {
 
   out.library = (Array.isArray(s.library) ? s.library : [])
     .filter((m) => m && m.id && (m.kind === 'image' || m.kind === 'video'))
-    .map((m) => ({ id: String(m.id), kind: m.kind, w: +m.w || 1, h: +m.h || 1, name: String(m.name || 'Untitled').slice(0, 60), dur: +m.dur || 0, sample: !!m.sample }));
+    .map((m) => ({ id: String(m.id), kind: m.kind, w: +m.w || 1, h: +m.h || 1, name: String(m.name || 'Untitled').slice(0, 60), dur: +m.dur || 0, sample: !!m.sample, ...(['logo', 'icon', 'whole'].includes(m.role) ? { role: m.role, pair: m.pair ? String(m.pair) : null } : {}) }));
   const libIds = new Set(out.library.map((m) => m.id));
+  const brand = s.brand && typeof s.brand === 'object' ? s.brand : {};
+  out.brand = {
+    name: String(brand.name || '').slice(0, 40),
+    logo: libIds.has(brand.logo) ? brand.logo : null,
+    icon: libIds.has(brand.icon) ? brand.icon : null,
+    colors: (Array.isArray(brand.colors) ? brand.colors : []).map(colorOrNull).filter(Boolean).slice(0, BRAND_COLORS),
+  };
   if (bg.imageId && !libIds.has(bg.imageId)) bg.imageId = null;
 
   out.boxes = (Array.isArray(s.boxes) ? s.boxes : []).map((b) => cleanBox(b, libIds)).filter(Boolean).slice(0, LIMITS.boxes);
