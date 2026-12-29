@@ -10,6 +10,7 @@ import { DESIGNED, isDesigned, designedValid, designLimits, rowsAndCols, MIN } f
 import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP, isMark } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
+import { LOOKS, applyLook, lookOf } from './looks.js';
 import { WIDGETS, WIDGET_LIMITS, widgetName, numberIn, cleanPercent, tagsFrom } from './widgetdata.js';
 import { TEXT_STYLES, styleById } from './textstyles.js';
 import { paletteFrom, suggestions, matches } from './palette.js';
@@ -729,6 +730,7 @@ function setTool(name) {
   activeTab = name;
   placePanels();
   spotlight(name);
+  if (name === 'background') renderLooks();
   if (name === 'motion') tipOnce('motion');
 }
 function setTab(name) {
@@ -736,6 +738,7 @@ function setTab(name) {
   if (name !== 'box') lastTool = name;
   placePanels();
   $('#sheetBody').scrollTop = 0;
+  if (name === 'background') renderLooks();
   if (name === 'motion') tipOnce('motion');
 }
 
@@ -1049,6 +1052,76 @@ function drawStylePreviews() {
   }
 }
 
+/* ================= looks ================= */
+let looksKey = '';
+function pickLook(l) {
+  commitSoon.flush(); // anything half-changed is saved first, so Undo goes back to exactly what was there
+  applyLook(S, l);
+  refresh('glide');
+  board.redrawAll();
+  commit();
+  updatePalette();
+}
+// Each preview is the board itself in that look. An empty board shows a small example instead.
+function lookBoard() {
+  if (S.boxes.length) return S;
+  const boxes = ['number', 'ring', 'bars'].map((k) => newWidgetBox(k));
+  boxes.splice(1, 0, newTextBox(styleById('headline').layers(), null, [2, 1]));
+  const T = { ...S, layout: 'rows', boxes, order: boxes.map((b) => b.id), pins: {}, dcols: 0, drows: 0 };
+  const r = computePlacement(T, {});
+  return { ...T, grid: r.grid, placement: r.placement };
+}
+const drawLooks = debounce(() => {
+  const wrap = $('#looks');
+  if (!wrap.getClientRects().length) return; // drawn when the panel is opened
+  const { library, brand, boxes, order, placement, grid, aspect, font } = S;
+  const key = JSON.stringify([library.map((m) => [m.id, assets.has(m.id)]), brand.colors, boxes, order, placement, grid, aspect, font]);
+  if (key === looksKey) return;
+  looksKey = key;
+  const base = lookBoard();
+  const [W, H] = SIZES[aspect];
+  for (const l of LOOKS) {
+    const c = $(`[data-look="${l.id}"] canvas`, wrap);
+    const x = c.getContext('2d');
+    const T = applyLook({ ...base, bg: { ...S.bg }, boxes: JSON.parse(JSON.stringify(base.boxes)) }, l);
+    const k = Math.max(c.width / W, c.height / H); // fills the preview, from the top left corner
+    const g = geometry(T), colors = boardInk(T.bg);
+    x.setTransform(k, 0, 0, k, 0, 0);
+    drawBackground(x, T.bg, W, H, assets);
+    for (const b of boardBoxes(T)) {
+      const p = T.placement[b.id];
+      if (!p) continue;
+      const r = g.rect(p);
+      if (r.x * k > c.width || r.y * k > c.height) continue;
+      x.save();
+      x.translate(r.x, r.y);
+      x.beginPath();
+      if (x.roundRect) x.roundRect(0, 0, r.w, r.h, Math.min(g.radius, r.w / 2, r.h / 2)); else x.rect(0, 0, r.w, r.h);
+      x.clip();
+      drawBoxContent(x, T, b, r.w, r.h, assets, colors, { still: true, small: true });
+      x.restore();
+    }
+  }
+}, 180);
+function renderLooks() {
+  const wrap = $('#looks');
+  if (!wrap.children.length) {
+    for (const l of LOOKS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'look';
+      b.dataset.look = l.id;
+      b.innerHTML = `<span class="look-pic"><canvas width="240" height="240" aria-hidden="true"></canvas><i class="look-on" aria-hidden="true">${svg('check', 12, 3)}</i></span><span></span>`;
+      b.lastElementChild.textContent = l.name;
+      b.addEventListener('click', () => pickLook(l));
+      wrap.append(b);
+    }
+  }
+  const on = lookOf(S);
+  $$('.look', wrap).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === on)));
+  drawLooks();
+}
+
 /* ================= background panel ================= */
 let bgCtls = null;
 const bgAfter = () => { board.drawBg(); board.redrawAll(); };
@@ -1075,6 +1148,7 @@ function bgControls() {
   return bgCtls;
 }
 function renderBackground() {
+  renderLooks();
   const c = bgControls();
   const t = S.bg.type;
   $$('#bgTypeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === t)));

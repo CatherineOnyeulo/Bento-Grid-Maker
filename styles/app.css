@@ -414,6 +414,20 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .layout-btn rect.c.t { fill: none; stroke: var(--muted); stroke-dasharray: 2 2; }
 .layout-btn[aria-pressed="true"] rect.c.m0 { fill: var(--accent); }
 
+/* looks */
+.looks-block { display: flex; flex-direction: column; gap: var(--s-3); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3) var(--s-2); }
+.look { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-label); text-align: center; border-radius: var(--r-sm); transition: color var(--t-ui); }
+.look-pic { position: relative; display: block; border-radius: var(--r-sm); box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--t-ui), transform var(--t-press) ease-out; }
+.look-pic canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: inherit; background: var(--raise); }
+.look:hover { color: var(--text); }
+.look:hover .look-pic { box-shadow: 0 0 0 1px var(--line-2); }
+.look:active .look-pic { transform: scale(.97); }
+.look[aria-pressed="true"] { color: var(--text); font-weight: 500; }
+.look[aria-pressed="true"] .look-pic { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.look-on { position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); opacity: 0; transform: scale(.6); transition: opacity var(--t-ui), transform var(--t-ui) var(--ease-out); }
+.look[aria-pressed="true"] .look-on { opacity: 1; transform: none; }
+
 /* brand kit */
 .logo-slots { display: grid; grid-template-columns: 2fr 1fr; gap: var(--s-2); }
 .logo-slot { position: relative; height: 92px; }
