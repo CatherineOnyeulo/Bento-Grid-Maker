@@ -1,5 +1,6 @@
 // Everything is saved in this browser only: the board in localStorage, picture and video files in IndexedDB.
 import { clamp, isHex, uid } from './util.js';
+import { isMine, cleanMine } from './mylayouts.js';
 import { cleanWidget, widgetById } from './widgetdata.js';
 
 const KEY = 'bento:v2';
@@ -15,6 +16,7 @@ export const SIZE_USE = { '1:1': 'square post', '4:5': 'portrait post', '9:16': 
 export const BRAND_COLORS = 6;
 export const LIMITS = { cols: [2, 6], rows: [2, 10], boxes: 12, gap: [0, 48], radius: [0, 64] };
 
+// `mine` is a copy of the saved layout the board uses, so the board keeps it even if the saved one is deleted
 export const LAYOUTS = ['rows', 'staggered', 'showcase', 'fit', 'mosaic', 'columns', 'hero', 'spotlight', 'banner', 'split', 'even', 'stagger'];
 export const INTROS = ['none', 'settle', 'cascade', 'pop', 'slide', 'assemble'];
 export const BG_TYPES = ['color', 'gradient', 'pattern', 'image'];
@@ -39,6 +41,7 @@ export function defaultState() {
     name: '',
     aspect: '4:5',
     layout: 'rows',
+    mine: null,
     cols: 4,
     rows: 0, // 0 = automatic
     dcols: 0, drows: 0, // the same for the designed layouts (0 = automatic)
@@ -190,7 +193,9 @@ export function sanitize(s) {
   const out = { ...d, ...s, v: 2 };
   out.name = String(out.name || '').slice(0, 40);
   out.aspect = SIZES[out.aspect] ? out.aspect : d.aspect;
-  out.layout = pick(out.layout, LAYOUTS, 'fit');
+  out.mine = isMine(out.layout) ? cleanMine(out.mine) : null;
+  if (out.mine) { out.layout = 'my:' + out.mine.id; out.mine.mix = !!s.mine.mix; }
+  else out.layout = pick(out.layout, LAYOUTS, isMine(out.layout) ? 'rows' : 'fit');
   out.cols = clamp(Math.round(+out.cols || d.cols), ...LIMITS.cols);
   out.rows = +out.rows ? clamp(Math.round(+out.rows), ...LIMITS.rows) : 0;
   out.dcols = +out.dcols ? clamp(Math.round(+out.dcols), ...LIMITS.cols) : 0;
