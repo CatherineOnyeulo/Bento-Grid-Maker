@@ -425,8 +425,6 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .look:active .look-pic { transform: scale(.97); }
 .look[aria-pressed="true"] { color: var(--text); font-weight: 500; }
 .look[aria-pressed="true"] .look-pic { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
-.look-on { position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); opacity: 0; transform: scale(.6); transition: opacity var(--t-ui), transform var(--t-ui) var(--ease-out); }
-.look[aria-pressed="true"] .look-on { opacity: 1; transform: none; }
 
 /* brand kit */
 .logo-slots { display: grid; grid-template-columns: 2fr 1fr; gap: var(--s-2); }

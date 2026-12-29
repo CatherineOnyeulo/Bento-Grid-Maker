@@ -11,6 +11,7 @@ import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP, isMark } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
 import { LOOKS, applyLook, lookOf } from './looks.js';
+import { drawBoard } from './draw.js';
 import { WIDGETS, WIDGET_LIMITS, widgetName, numberIn, cleanPercent, tagsFrom } from './widgetdata.js';
 import { TEXT_STYLES, styleById } from './textstyles.js';
 import { paletteFrom, suggestions, matches } from './palette.js';
@@ -1053,56 +1054,34 @@ function drawStylePreviews() {
 }
 
 /* ================= looks ================= */
-let looksKey = '';
 function pickLook(l) {
   commitSoon.flush(); // anything half-changed is saved first, so Undo goes back to exactly what was there
-  applyLook(S, l);
+  applyLook(S, l, assets);
   refresh('glide');
   board.redrawAll();
   commit();
   updatePalette();
 }
-// Each preview is the board itself in that look. An empty board shows a small example instead.
-function lookBoard() {
-  if (S.boxes.length) return S;
-  const boxes = ['number', 'ring', 'bars'].map((k) => newWidgetBox(k));
-  boxes.splice(1, 0, newTextBox(styleById('headline').layers(), null, [2, 1]));
-  const T = { ...S, layout: 'rows', boxes, order: boxes.map((b) => b.id), pins: {}, dcols: 0, drows: 0 };
-  const r = computePlacement(T, {});
-  return { ...T, grid: r.grid, placement: r.placement };
-}
+// Every preview is the same small example, without pictures, so what you compare is the look.
+let example = null;
+const lookBoard = () => {
+  if (example) return example;
+  const n = newWidgetBox('number'), r = newWidgetBox('ring'), b = newWidgetBox('bars');
+  const h = newTextBox([newLayer({ text: 'Your headline', size: 104, weight: 600, lh: 1, ls: -0.02, pos: 'tl' })], null, [2, 1]);
+  return (example = {
+    aspect: '1:1', boxes: [n, h, b, r], order: [n.id, h.id, b.id, r.id], grid: { C: 2, R: 2 },
+    placement: { [n.id]: [0, 0, 1, 1], [h.id]: [1, 0, 1, 1], [b.id]: [0, 1, 1, 1], [r.id]: [1, 1, 1, 1] },
+  });
+};
 const drawLooks = debounce(() => {
   const wrap = $('#looks');
   if (!wrap.getClientRects().length) return; // drawn when the panel is opened
-  const { library, brand, boxes, order, placement, grid, aspect, font } = S;
-  const key = JSON.stringify([library.map((m) => [m.id, assets.has(m.id)]), brand.colors, boxes, order, placement, grid, aspect, font]);
-  if (key === looksKey) return;
-  looksKey = key;
   const base = lookBoard();
-  const [W, H] = SIZES[aspect];
   for (const l of LOOKS) {
-    const c = $(`[data-look="${l.id}"] canvas`, wrap);
-    const x = c.getContext('2d');
-    const T = applyLook({ ...base, bg: { ...S.bg }, boxes: JSON.parse(JSON.stringify(base.boxes)) }, l);
-    const k = Math.max(c.width / W, c.height / H); // fills the preview, from the top left corner
-    const g = geometry(T), colors = boardInk(T.bg);
-    x.setTransform(k, 0, 0, k, 0, 0);
-    drawBackground(x, T.bg, W, H, assets);
-    for (const b of boardBoxes(T)) {
-      const p = T.placement[b.id];
-      if (!p) continue;
-      const r = g.rect(p);
-      if (r.x * k > c.width || r.y * k > c.height) continue;
-      x.save();
-      x.translate(r.x, r.y);
-      x.beginPath();
-      if (x.roundRect) x.roundRect(0, 0, r.w, r.h, Math.min(g.radius, r.w / 2, r.h / 2)); else x.rect(0, 0, r.w, r.h);
-      x.clip();
-      drawBoxContent(x, T, b, r.w, r.h, assets, colors, { still: true, small: true });
-      x.restore();
-    }
+    const T = applyLook({ ...S, ...base, bg: { ...S.bg }, boxes: JSON.parse(JSON.stringify(base.boxes)) }, l, assets);
+    drawBoard($(`[data-look="${l.id}"] canvas`, wrap).getContext('2d'), T, assets, { scale: 240 / 1080, still: true });
   }
-}, 180);
+}, 120);
 function renderLooks() {
   const wrap = $('#looks');
   if (!wrap.children.length) {
@@ -1111,7 +1090,7 @@ function renderLooks() {
       b.type = 'button';
       b.className = 'look';
       b.dataset.look = l.id;
-      b.innerHTML = `<span class="look-pic"><canvas width="240" height="240" aria-hidden="true"></canvas><i class="look-on" aria-hidden="true">${svg('check', 12, 3)}</i></span><span></span>`;
+      b.innerHTML = `<span class="look-pic"><canvas width="240" height="240" aria-hidden="true"></canvas></span><span></span>`;
       b.lastElementChild.textContent = l.name;
       b.addEventListener('click', () => pickLook(l));
       wrap.append(b);
@@ -2461,7 +2440,7 @@ function bind() {
   });
 
   mq.addEventListener('change', () => { closeMenu(); placePanels(); });
-  onFontLoaded(debounce(() => { board.fontTick++; board.redrawAll(); drawStylePreviews(); }, 60));
+  onFontLoaded(debounce(() => { board.fontTick++; board.redrawAll(); drawStylePreviews(); drawLooks(); }, 60));
 }
 
 /* ================= start ================= */
