@@ -50,8 +50,9 @@ export function freeName(name, list, own = null) {
 }
 
 /* ---------- changing the number of places ---------- */
-// Takes one place away: the places along one of its sides grow over it. Null when no side lines up.
-function without(cells, i) {
+// Takes one place away: the places along one of its sides grow over it. Of the sides that line up, the one
+// that leaves the best shapes is used. Null when no side lines up.
+function without(cells, i, shape = 1) {
   const [c, r, w, h] = cells[i];
   const sides = [
     [(p) => p[0] + p[2] === c, 1, (p) => [p[0], p[1], p[2] + w, p[3]]],
@@ -64,21 +65,31 @@ function without(cells, i) {
     const lo = cells[i][a], size = cells[i][a + 2];
     const by = cells.filter((p) => touches(p) && p[a] >= lo && p[a] + p[a + 2] <= lo + size);
     if (by.reduce((s, p) => s + p[a + 2], 0) !== size) continue;
-    if (!best || by.length < best.by.size) best = { by: new Set(by), grown };
+    const next = cells.filter((_, k) => k !== i).map((p) => (by.includes(p) ? grown(p) : p));
+    const cost = strips(next, shape);
+    if (!best || cost < best.cost) best = { next, cost };
   }
-  return best && cells.filter((_, k) => k !== i).map((p) => (best.by.has(p) ? best.grown(p) : p));
+  return best && best.next;
 }
-const bySize = (cells, dir) => cells.map((p, i) => [p[2] * p[3], i]).sort((a, b) => dir * (a[0] - b[0]) || b[1] - a[1]).map((x) => x[1]);
+// How far the places are from comfortable shapes: long thin strips cost most. `shape` = width ÷ height of one cell.
+const strips = (cells, shape) => cells.reduce((a, [, , w, h]) => a + Math.log((w * shape) / h) ** 2, 0);
+const biggest = (cells) => cells.reduce((b, p, i) => (p[2] * p[3] > cells[b][2] * cells[b][3] ? i : b), 0);
 
-// The same layout with n places: the smallest ones go first; the biggest one is split in two.
+// The same layout with n places. To lose one: whichever leaves the best shapes, small ones first.
+// To gain one: the biggest is split in two.
 export function withPlaces(T, n, W, H) {
   let t = { C: T.C, R: T.R, cells: T.cells.map((p) => p.slice()) };
   while (t.cells.length > Math.max(1, n)) {
-    let next = null;
-    for (const i of bySize(t.cells, 1)) if ((next = without(t.cells, i))) break;
-    t.cells = next;
+    const shape = (W / t.C) / (H / t.R);
+    let best = null;
+    t.cells.forEach((p, i) => {
+      const next = without(t.cells, i, shape);
+      const cost = next && strips(next, shape) + (p[2] * p[3] * 4) / (t.C * t.R);
+      if (next && (!best || cost < best.cost)) best = { next, cost };
+    });
+    t.cells = best.next;
   }
-  while (t.cells.length < n) t = halve(t, bySize(t.cells, -1)[0], W, H);
+  while (t.cells.length < n) t = halve(t, biggest(t.cells), W, H);
   return t;
 }
 function halve(t, i, W, H) {
@@ -95,9 +106,9 @@ function halve(t, i, W, H) {
 // Keeps everything in place while boxes are deleted or added. Null when that cannot be done.
 export function keepPlaces(t, ids, now, W, H) {
   let cells = t.cells, at = ids.slice(), g = t;
-  for (const id of ids) if (!now.includes(id)) { const i = at.indexOf(id); cells = cells.length > 1 ? without(cells, i) : null; if (!cells) return null; at.splice(i, 1); }
+  for (const id of ids) if (!now.includes(id)) { const i = at.indexOf(id); cells = cells.length > 1 ? without(cells, i, (W / t.C) / (H / t.R)) : null; if (!cells) return null; at.splice(i, 1); }
   g = { C: t.C, R: t.R, cells };
-  for (const id of now) if (!at.includes(id)) { const i = bySize(g.cells, -1)[0]; g = halve(g, i, W, H); at.splice(i + 1, 0, id); }
+  for (const id of now) if (!at.includes(id)) { const i = biggest(g.cells); g = halve(g, i, W, H); at.splice(i + 1, 0, id); }
   return g.C === t.C && g.R === t.R ? { ...g, ids: at } : null; // hand-made sizes only make sense on the same grid
 }
 

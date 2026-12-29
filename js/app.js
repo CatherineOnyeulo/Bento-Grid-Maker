@@ -999,7 +999,7 @@ function previewBoard() {
 function layoutPicture(T) {
   const r = computePlacement(T, {});
   const g = geometry(T, r.grid);
-  const rects = boardBoxes(T).map((b) => { const q = g.rect(r.placement[b.id]); return `<rect class="${b.type === 'text' ? 'c t' : 'c'}" x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" width="${q.w.toFixed(1)}" height="${q.h.toFixed(1)}" rx="${Math.min(30, S.radius)}"/>`; });
+  const rects = boardBoxes(T).map((b) => { const q = g.rect(r.placement[b.id]); return `<rect class="c" x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" width="${q.w.toFixed(1)}" height="${q.h.toFixed(1)}" rx="${Math.min(30, S.radius)}"/>`; });
   return `<svg viewBox="0 0 ${g.W} ${g.H}" aria-hidden="true">${rects.join('')}</svg>`;
 }
 let layoutKey = '';
