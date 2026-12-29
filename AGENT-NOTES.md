@@ -32,6 +32,9 @@ Two parts are blocked. Both need your decision, because the job's own rules stop
    and the job says not to change anything outside Looks.
    (An earlier version of these notes said 480; this count was taken again, box by box.)
 
+**Stopped here:** I was stuck on these same two problems for three turns in a row, so I stopped, as the goal says.
+To carry on I need your answers to questions 1 and 3 below.
+
 ## Questions for you
 1. **"20 layouts":** the app has 12 (3 designed, 9 simple). New layouts were not part of this job, so I checked all 12. Is the 20 from another plan?
 2. **"Style panel":** there is no panel with that name. I used Background, the closest one. Is that right?
