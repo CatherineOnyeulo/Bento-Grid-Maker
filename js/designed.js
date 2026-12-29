@@ -332,9 +332,13 @@ function computeMine(S, boxes, pinsIn) {
     const rnd = mulberry32((S.seed * 7919 + now.length * 131) >>> 0);
     plan = { ...t, ids: assign(S, boxes, t.cells, stands ? big : -1, W, H, t.C, t.R, rnd, S.mine.mix ? 1.2 : 0).order };
   }
-  const cells = withSizes(plan, plan.ids, pins);
-  const placement = Object.fromEntries(plan.ids.map((id, i) => [id, cells[i]]));
-  for (const id of Object.keys(pins)) pins[id] = placement[id].slice();
+  let placement;
+  for (let i = 0, was = null; i < 6 && was !== JSON.stringify(pins); i++) { // until the hand-made sizes agree with each other
+    was = JSON.stringify(pins);
+    const cells = withSizes(plan, plan.ids, pins);
+    placement = Object.fromEntries(plan.ids.map((id, k) => [id, cells[k]]));
+    for (const id of Object.keys(pins)) pins[id] = placement[id].slice();
+  }
   return { grid: { C: plan.C, R: plan.R, plan: { key: keyOf(S), cells: plan.cells, ids: plan.ids } }, placement, pins, order: plan.ids.slice() };
 }
 // The board already looks like the layout it was just saved as: nothing should move.

@@ -3,11 +3,10 @@
 // the whole grid, and every change made here keeps it that way, so a board never gets a hole.
 const KEY = 'bento:my-layouts';
 const MIN = 2; // smallest place, in cells
-const MAX_PLACES = 12;
-export const NAME_MAX = 30;
+const MAX_PLACES = 48; // a board holds 12 boxes; open spots that cannot be closed also count as places
+const NAME_MAX = 30;
 
 export const isMine = (layout) => typeof layout === 'string' && layout.startsWith('my:');
-export const idOfMine = (layout) => layout.slice(3);
 
 const covers = (C, R, cells) => {
   const seen = new Uint8Array(C * R);

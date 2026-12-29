@@ -131,6 +131,16 @@
 
   <section class="panel" data-panel="layout" aria-labelledby="hLayout">
     <div class="panel-head"><h2 id="hLayout">Layout</h2><span class="count" id="layoutName">Fit to pictures</span></div>
+    <div class="my-layouts">
+      <div class="row-head"><h3 class="block-title" id="hMine">My layouts</h3><button class="btn btn-line btn-sm" id="mineSave" type="button" aria-expanded="false" aria-controls="mineForm"><i data-icon="bookmarkPlus" data-size="14"></i><span>Save this layout</span></button></div>
+      <form class="mine-form" id="mineForm" hidden>
+        <input class="input" id="mineName" type="text" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Name of the layout">
+        <button class="btn btn-secondary" type="submit" id="mineOk">Save</button>
+        <button class="icon-btn" type="button" id="mineCancel" aria-label="Cancel"><i data-icon="x" data-size="16"></i></button>
+      </form>
+      <p class="note" id="mineEmpty">Shape the grid by hand, then save it to use again with other pictures.</p>
+      <div class="mine-grid" id="mineGrid" role="group" aria-labelledby="hMine"></div>
+    </div>
     <div class="layouts" id="layoutGrid" role="group" aria-label="Layouts"></div>
     <button class="btn btn-secondary" id="shuffleBtn3" type="button"><i data-icon="shuffle" class="spin-icon"></i><span>Shuffle this layout</span></button>
     <p class="note">Resized boxes stay where you put them. Pick a layout again to start fresh.</p>

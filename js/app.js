@@ -6,7 +6,8 @@ import {
 import { computePlacement, geometry, boardBoxes, signature, LAYOUT_INFO, overlap } from './layout.js';
 import { inspect, trimClear, cutOut } from './cutout.js';
 import { readLogo, kitColors, brandBoxes, BRAND_SET } from './brand.js';
-import { DESIGNED, isDesigned, designedValid, designLimits, rowsAndCols, MIN } from './designed.js';
+import { isMine, loadMine, saveMine, freeName, fromBoard } from './mylayouts.js';
+import { DESIGNED, isDesigned, designedValid, wearMine, designLimits, rowsAndCols, MIN } from './designed.js';
 import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP, isMark } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
@@ -615,21 +616,24 @@ function applyStyle(styleId) {
 /* ================= shuffle, layouts, grid ================= */
 function shuffle() {
   if (S.boxes.length < 2) { toast('Add a few pictures first'); return; }
-  const before = signature(S);
+  const look = () => signature(S) + (isMine(S.layout) ? S.order.join() : ''); // in a saved layout the places stay; the boxes change places
+  const before = look();
+  if (S.mine) S.mine.mix = true;
   const rnd = mulberry32((Date.now() ^ (S.seed * 2654435761)) >>> 0);
   for (let i = 0; i < 8; i++) {
     S.seed = 1 + Math.floor(rnd() * 1e9);
     S.order = shuffled(S.order, rnd);
     relayout();
-    if (signature(S) !== before) break;
+    if (look() !== before) break;
   }
   refresh('glide');
   commit();
   for (const b of $$('#shuffleBtn, #shuffleBtn2, #shuffleBtn3')) b.classList.toggle('spin');
 }
 
-function setLayout(l) {
+function setLayout(l, mine = null) {
   S.layout = l;
+  S.mine = mine;
   S.pins = {};
   relayout();
   refresh('glide');
@@ -892,21 +896,122 @@ async function addAllSamples() {
   }
 }
 
+/* ================= my layouts ================= */
+let mine = loadMine();
+let mineKey = '';
+let renaming = null; // id of the saved layout being renamed, or null when a new one is being saved
+let justSaved = null;
+function storeMine(list) {
+  if (!saveMine(list)) { toast('Not saved: browser storage is full'); return false; }
+  mine = list;
+  renderLayouts();
+  return true;
+}
+function openMineForm(m = null) {
+  renaming = m && m.id;
+  mine = loadMine(); // another tab may have changed it
+  const input = $('#mineName');
+  input.value = m ? m.name : freeName('My layout', mine);
+  input.setAttribute('aria-label', m ? `New name for ${m.name}` : 'Name of the layout');
+  $('#mineOk').textContent = m ? 'Rename' : 'Save';
+  $('#mineForm').hidden = false;
+  $('#mineSave').setAttribute('aria-expanded', 'true');
+  input.focus();
+  input.select();
+}
+function closeMineForm(back = true) {
+  if ($('#mineForm').hidden) return;
+  $('#mineForm').hidden = true;
+  $('#mineSave').setAttribute('aria-expanded', 'false');
+  if (back) (renaming ? $(`.mine[data-id="${renaming}"] .mine-more`) : $('#mineSave'))?.focus();
+  renaming = null;
+}
+function submitMine() {
+  const list = loadMine();
+  const name = freeName($('#mineName').value, list, renaming);
+  if (renaming) {
+    const id = renaming;
+    if (storeMine(list.map((m) => (m.id === id ? { ...m, name } : m)))) closeMineForm();
+    return;
+  }
+  if (S.boxes.length < 2) return;
+  const m = fromBoard(S, uid(), name);
+  if (!m) { toast('This grid could not be saved'); return; }
+  justSaved = m.id;
+  if (!storeMine([m, ...list])) return;
+  closeMineForm(false);
+  // the board now wears it, and nothing moves
+  S.layout = 'my:' + m.id;
+  S.mine = { ...m, mix: false };
+  S.pins = {};
+  if (!wearMine(S)) relayout();
+  refresh('glide');
+  commit();
+  $(`.mine[data-id="${m.id}"] .layout-btn`)?.focus();
+}
+function deleteMine(m) {
+  const list = loadMine();
+  const at = list.findIndex((x) => x.id === m.id);
+  if (at < 0 || !storeMine(list.filter((x) => x.id !== m.id))) return;
+  $('#mineSave').focus();
+  toast(`“${m.name}” deleted`, { label: 'Undo', run: () => { const now = loadMine(); now.splice(at, 0, { ...m, name: freeName(m.name, now) }); storeMine(now); } });
+}
+function renderMine() {
+  const grid = $('#mineGrid');
+  $('#mineSave').disabled = S.boxes.length < 2;
+  $('#mineEmpty').hidden = !!mine.length;
+  const key = JSON.stringify([mine, S.boxes.map((b) => [b.id, b.type, b.media[0], b.span, b.pad]), S.aspect, S.gap, S.radius]);
+  if (key !== mineKey) {
+    mineKey = key;
+    const base = previewBoard();
+    grid.replaceChildren(...mine.map((m) => {
+      const el = document.createElement('div');
+      el.className = 'mine' + (m.id === justSaved ? ' new' : '');
+      el.dataset.id = m.id;
+      const pic = layoutPicture({ ...base, layout: 'my:' + m.id, mine: m, pins: {}, grid: {} });
+      el.innerHTML = `<button type="button" class="layout-btn">${pic}<span></span></button><button type="button" class="icon-btn mine-more" aria-haspopup="menu">${svg('ellipsis', 16)}</button>`;
+      const [use, more] = el.children;
+      $('span', use).textContent = m.name;
+      use.title = m.name;
+      use.addEventListener('click', () => setLayout('my:' + m.id, { ...m, mix: false }));
+      more.setAttribute('aria-label', `Rename or delete ${m.name}`);
+      const menu = (x, y) => openMenu([
+        { text: 'Rename', icon: 'pencil', run: () => openMineForm(m) },
+        { text: 'Delete', icon: 'trash', danger: true, run: () => deleteMine(m) },
+      ], x, y);
+      more.addEventListener('click', () => { const r = more.getBoundingClientRect(); menu(r.left, r.bottom + 4); });
+      el.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(e.clientX, e.clientY); });
+      return el;
+    }));
+    justSaved = null;
+  }
+  for (const el of grid.children) el.firstElementChild.setAttribute('aria-pressed', String(S.layout === 'my:' + el.dataset.id));
+}
+
 /* ================= layout previews ================= */
+// the board itself, or a made-up set of pictures while it is empty
+function previewBoard() {
+  if (S.boxes.length) return S;
+  const lib = [[3, 4], [4, 3], [1, 1], [2, 3], [3, 2], [1, 1], [4, 5]].map(([w, h], i) => ({ id: 'd' + i, kind: 'image', w, h, name: '' }));
+  const boxes = lib.map((m) => ({ ...newMediaBox([m.id]), id: 'x' + m.id }));
+  return { ...S, library: lib, boxes, order: boxes.map((b) => b.id), pins: {} };
+}
+function layoutPicture(T) {
+  const r = computePlacement(T, {});
+  const g = geometry(T, r.grid);
+  const rects = boardBoxes(T).map((b) => { const q = g.rect(r.placement[b.id]); return `<rect class="${b.type === 'text' ? 'c t' : 'c'}" x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" width="${q.w.toFixed(1)}" height="${q.h.toFixed(1)}" rx="${Math.min(30, S.radius)}"/>`; });
+  return `<svg viewBox="0 0 ${g.W} ${g.H}" aria-hidden="true">${rects.join('')}</svg>`;
+}
 let layoutKey = '';
 function renderLayouts() {
   const grid = $('#layoutGrid');
-  $('#layoutName').textContent = LAYOUT_INFO[S.layout];
+  renderMine();
+  $('#layoutName').textContent = isMine(S.layout) ? (mine.find((m) => m.id === S.mine.id) || S.mine).name : LAYOUT_INFO[S.layout];
   const key = JSON.stringify([S.boxes.map((b) => [b.id, b.type, b.media[0], b.span, b.fit, b.pad, b.fill]), S.brand.colors, S.order, S.cols, S.rows, S.dcols, S.drows, S.aspect, S.gap, S.radius, S.seed]);
   if (key !== layoutKey) {
     layoutKey = key;
     grid.replaceChildren();
-    let base = S;
-    if (!S.boxes.length) {
-      const lib = [[3, 4], [4, 3], [1, 1], [2, 3], [3, 2], [1, 1], [4, 5]].map(([w, h], i) => ({ id: 'd' + i, kind: 'image', w, h, name: '' }));
-      const boxes = lib.map((m) => ({ ...newMediaBox([m.id]), id: 'x' + m.id }));
-      base = { ...S, library: lib, boxes, order: boxes.map((b) => b.id), pins: {} };
-    }
+    const base = previewBoard();
     const label = (text) => { const el = document.createElement('p'); el.className = 'mini-label layouts-label'; el.textContent = text; grid.append(el); };
     for (const l of LAYOUTS) {
       if (l === DESIGNED[0]) label('Designed');
@@ -950,7 +1055,7 @@ function renderBoardPanel() {
   $('.stepper[data-stepper="cols"]').closest('.ctl-row').hidden = !!D && !D.lim.cols;
   $('.stepper[data-stepper="rows"]').closest('.ctl-row').hidden = !!D && !D.lim.rows;
   $('#gridNote').hidden = !D || !!D.lim.rows;
-  $('#gridNote').textContent = S.layout === 'showcase' ? 'Showcase sets its own columns and rows. Drag a box edge to change its size.' : 'Staggered sets its own rows. Drag a box edge to change its size.';
+  $('#gridNote').textContent = isMine(S.layout) ? 'Your saved layout sets its own columns and rows. Drag a box edge to change its size.' : S.layout === 'showcase' ? 'Showcase sets its own columns and rows. Drag a box edge to change its size.' : 'Staggered sets its own rows. Drag a box edge to change its size.';
   $('#colsVal').textContent = S.cols;
   $('#colsNote').textContent = 'min 2 · max 6';
   $('#colsAuto').hidden = !D || !D.lim.cols || !S.dcols;
@@ -2228,6 +2333,10 @@ function bind() {
     try { localStorage.setItem('bento:theme', t); } catch (e) { /* ignore */ }
   });
   for (const b of $$('#shuffleBtn, #shuffleBtn2, #shuffleBtn3')) b.addEventListener('click', shuffle);
+  $('#mineSave').addEventListener('click', () => { if ($('#mineForm').hidden || renaming) openMineForm(); else closeMineForm(); });
+  $('#mineForm').addEventListener('submit', (e) => { e.preventDefault(); submitMine(); });
+  $('#mineCancel').addEventListener('click', () => closeMineForm());
+  $('#mineForm').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMineForm(); } });
   $('#downloadBtn').addEventListener('click', openDownload);
   $('#projName').addEventListener('input', (e) => { S.name = e.target.value; commitSoon(); });
 
