@@ -1,0 +1,40 @@
+# Agent notes: one-click looks
+
+Branch: `agent/looks`. It starts from `stat-widgets`, because the looks colour the number tiles.
+So it also contains stats and picture backgrounds, which are not live yet.
+
+## What I did
+- Added a **Looks** section at the top of the Background panel, with 12 looks: Night, Paper, Pastel, Mono,
+  Neon, Sage, Ink, Sunset, Blueprint, Lime, Rose, Sand. Each has a small preview.
+- One tap sets the background, gap, corners, and the colours of text and number boxes. One box gets the strong colour.
+- Words on pictures (captions): the look measures the picture and picks white on a shade, white, or black, whichever reads best.
+- Pictures, logos, brand colour boxes, fonts, sizes, words and the layout are not changed.
+- Files: `js/looks.js` (new), and small additions in `js/app.js`, `index.html`, `styles/app.css`.
+
+## What I checked
+Passed:
+- **Text boxes:** every look, on all 12 layouts and all 4 sizes, measured from the drawn picture
+  (leaving out the faintest 2% of dots). Lowest contrast 6.6 to 1; the goal is 4.5.
+- **Number boxes:** worked out from each look's colours, which do not depend on the layout: figures, labels, and words
+  on coloured tags. All are above 4.5 to 1.
+- **Undo:** put on a look, then another, then Undo, once on each of the 12 layouts. The saved board came back exactly the same.
+- Phone size, desktop, dark and light mode. No errors.
+
+Did not pass:
+- **Captions on some pictures.** On the test board 480 caption checks fell below 4.5 to 1 (lowest 1.8). This happens on
+  busy pictures with both light and dark parts under the words, where no single colour reads.
+
+## Questions for you
+1. **"20 layouts":** the app has 12 (3 designed, 9 simple). New layouts were not part of this job, so I checked all 12. Is the 20 from another plan?
+2. **"Style panel":** there is no panel with that name. I used Background, the closest one. Is that right?
+3. **Captions:** a stronger shade behind the words would fix the failures. That is in the drawing code, outside this job. Shall I do it?
+4. **Brand colours:** a look replaces brand colours on text and number boxes. Should there be a look made from the brand kit?
+
+## What we must check next class
+- On a real phone, pick three looks. Does each one look finished?
+- Try your own photos, with a caption on at least one.
+
+## What I could not do
+- Test on a real phone or in Safari.
+- I did not search for outside colour references, and did not make a new download with a look on. Downloads use the same drawing code as the screen.
+- `CLAUDE.md` does not mention Looks yet, because the job said to change nothing else.
