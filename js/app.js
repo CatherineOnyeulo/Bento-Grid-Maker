@@ -1056,7 +1056,7 @@ function drawStylePreviews() {
 /* ================= looks ================= */
 function pickLook(l) {
   commitSoon.flush(); // anything half-changed is saved first, so Undo goes back to exactly what was there
-  applyLook(S, l, assets);
+  applyLook(S, l);
   refresh('glide');
   board.redrawAll();
   commit();
@@ -1078,7 +1078,7 @@ const drawLooks = debounce(() => {
   if (!wrap.getClientRects().length) return; // drawn when the panel is opened
   const base = lookBoard();
   for (const l of LOOKS) {
-    const T = applyLook({ ...S, ...base, bg: { ...S.bg }, boxes: JSON.parse(JSON.stringify(base.boxes)) }, l, assets);
+    const T = applyLook({ ...S, ...base, bg: { ...S.bg }, boxes: JSON.parse(JSON.stringify(base.boxes)) }, l);
     drawBoard($(`[data-look="${l.id}"] canvas`, wrap).getContext('2d'), T, assets, { scale: 240 / 1080, still: true });
   }
 }, 120);

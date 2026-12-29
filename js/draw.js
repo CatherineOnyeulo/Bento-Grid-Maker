@@ -522,6 +522,23 @@ function drawTextLines(ctx, lay, box, t, still, w) {
 
 /* ================= one box ================= */
 // Draws a box's content into (0,0,w,h); the caller clips to the rounded box. Returns the text layout.
+// The shade a look puts behind a caption: even behind all the words, then fading out over the picture.
+// Black on a picture that fills its box; the box's own colour where the picture stands on one.
+function captionShade(ctx, lay, w, h, fill) {
+  const top = Math.min(...lay.lines.map((l) => l.y - l.size)), bottom = Math.max(...lay.lines.map((l) => l.y + l.size * 0.35));
+  const up = (top + bottom) / 2 > h / 2; // words low in the box: the shade rises from the bottom edge
+  const reach = Math.min(1, Math.max(0, up ? h - top : bottom) / h), fade = Math.min(1, reach + 0.25);
+  const L = fill ? luminance(fill) : 0;
+  const strength = !fill ? 0.62 : L > 0.3 || L < 0.1 ? 0.86 : 1; // a middling colour leaves the words no room to spare
+  const g = ctx.createLinearGradient(0, up ? h : 0, 0, up ? 0 : h);
+  const c = fill || '#000000';
+  g.addColorStop(0, rgba(c, strength));
+  g.addColorStop(reach, rgba(c, strength));
+  if (fade > reach) g.addColorStop(fade, rgba(c, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
 export function drawBoxContent(ctx, S, box, w, h, assets, colors, { t = 0, still = false, instant = false, small = false, showIndex = null } = {}) {
   const fill = fillOf(box, colors);
   let autoInk = colors.ink;
@@ -562,7 +579,8 @@ export function drawBoxContent(ctx, S, box, w, h, assets, colors, { t = 0, still
   }
   if (box.type === 'widget') { drawWidget(ctx, S, box, w, h, assets, autoInk, small); return null; }
   const lay = layoutText(ctx, box, w, h, S.font, autoInk);
-  if (box.type === 'media' && box.scrim && lay.lines.length) {
+  if (box.type === 'media' && box.scrim && box.shade === 'full' && lay.lines.length) captionShade(ctx, lay, w, h, box.fit === 'contain' ? fill : null);
+  else if (box.type === 'media' && box.scrim && lay.lines.length) {
     const ys = lay.lines.map((l) => l.y);
     const top = Math.min(...ys), bottom = Math.max(...ys);
     const mid = (top + bottom) / 2;

@@ -115,6 +115,7 @@ function cleanBox(b, libIds) {
     motion: pick(b.motion, type === 'text' ? TEXT_MOTIONS : type === 'widget' ? WIDGET_MOTIONS : MEDIA_MOTIONS, 'none'),
     fill: b.fill === null ? null : b.fill === 'auto' || b.fill === undefined ? 'auto' : colorOrNull(b.fill) || 'auto',
     scrim: !!b.scrim,
+    ...(b.shade === 'full' ? { shade: 'full' } : {}), // set by a look: a caption shade strong enough for any picture
     layers: (Array.isArray(b.layers) ? b.layers : []).slice(0, 8).map(cleanLayer),
   };
   // where each picture sits in this box (only for pictures still in it)

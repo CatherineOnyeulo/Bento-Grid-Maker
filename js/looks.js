@@ -1,8 +1,8 @@
 // Ready-made looks: one click sets the background, gap, corners and the colours of text and number tiles.
 // Pictures, logos, fonts, sizes, words and the layout are never touched. No drawing or page code here.
 import { defaultBg } from './store.js';
-import { boardInk, fillOf, layoutText, drawBoxContent } from './draw.js';
-import { luminance, hexToRgb } from './util.js';
+import { boardInk, fillOf } from './draw.js';
+import { luminance } from './util.js';
 
 // Each look: `ink` is for words standing straight on the background. `tiles` are the quiet tiles, taken in turn.
 // `loud` is the one tile that carries the strong colour. accent: rings, bars and tags inside a number tile.
@@ -42,43 +42,8 @@ const bgOf = (S, l) => ({ ...defaultBg(), ...l.bg, imageId: S.bg.imageId, blur: 
 // A brand's colour boxes have no words and belong to the brand.
 const hasWords = (b) => b.type === 'widget' || (b.type === 'text' && b.layers.length > 0);
 
-const READS = 4.5; // the contrast words need
-const SHAPES = [[480, 480], [760, 380], [380, 640], [300, 220]]; // boxes a caption may land in when the layout changes
-let probe = null;
-const lum = (d, i) => {
-  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(d[i]) + 0.7152 * f(d[i + 1]) + 0.0722 * f(d[i + 2]);
-};
-// The lowest contrast a caption gets over its picture, in every shape. The faintest 2% of dots are left out.
-function captionContrast(S, box, assets, colors, { scrim, color }) {
-  probe ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  const k = 0.2;
-  const li = luminance(color);
-  let low = 99;
-  for (const [w, h] of SHAPES) {
-    probe.canvas.width = Math.ceil(w * k); probe.canvas.height = Math.ceil(h * k);
-    probe.setTransform(k, 0, 0, k, 0, 0);
-    probe.fillStyle = S.bg.c1;
-    probe.fillRect(0, 0, w, h);
-    const { rects } = layoutText(probe, box, w, h, S.font, color);
-    const bare = { ...box, scrim, layers: box.layers.map((x) => ({ ...x, color: 'rgba(0,0,0,0)' })) };
-    drawBoxContent(probe, S, bare, w, h, assets, colors, { still: true, small: true });
-    for (const x of box.layers) {
-      const r = rects[x.id];
-      if (!r || !x.text.trim()) continue;
-      const d = probe.getImageData(Math.round(r.x * k), Math.round(r.y * k), Math.max(1, Math.round(r.w * k)), Math.max(1, Math.round(r.h * k))).data;
-      const all = [];
-      for (let i = 0; i < d.length; i += 4) { const v = lum(d, i); all.push((Math.max(v, li) + 0.05) / (Math.min(v, li) + 0.05)); }
-      all.sort((a, b) => a - b);
-      low = Math.min(low, all[Math.floor(all.length * 0.02)]);
-    }
-  }
-  return low;
-}
-
 // Changes S to wear the look. The strong colour goes to one tile only: the first number tile, else the first text tile with a fill.
-// Pictures are only read, to see which caption colour can be read on them.
-export function applyLook(S, l, assets) {
+export function applyLook(S, l) {
   S.bg = bgOf(S, l);
   S.gap = l.gap;
   S.radius = l.radius;
@@ -92,21 +57,15 @@ export function applyLook(S, l, assets) {
     if (b.widget) { b.widget.ink = t.ink; b.widget.accent = t.accent; }
     for (const x of b.layers) x.color = t.ink;
   }
-  // Captions: only the words and their shade change. White on a shade if that reads well, else whichever reads best.
+  // Captions get the full shade (see captionShade in draw.js), so they read on any picture.
   const colors = boardInk(S.bg);
   for (const b of S.boxes) {
     if (b.type !== 'media' || !b.layers.length) continue;
-    const plain = b.fit !== 'cover' && fillOf(b, colors);
-    const tries = [{ scrim: true, color: '#FFFFFF' }, { scrim: false, color: '#FFFFFF' }, { scrim: false, color: '#000000' }];
-    if (plain) tries.push(tries.shift()); // words beside a picture on a colour do not need a shade
-    let best = null;
-    for (const t of tries) {
-      const c = captionContrast(S, b, assets, colors, t);
-      if (!best || c > best.c) best = { ...t, c };
-      if (c >= READS) break;
-    }
-    b.scrim = best.scrim;
-    for (const x of b.layers) x.color = best.color;
+    b.scrim = true;
+    b.shade = 'full';
+    const fill = b.fit === 'contain' && fillOf(b, colors);
+    const color = fill && luminance(fill) > 0.179 ? '#000000' : '#FFFFFF';
+    for (const x of b.layers) x.color = color;
   }
   return S;
 }
