@@ -1,7 +1,7 @@
 import { hydrateIcons, setIcon, svg } from './icons.js';
 import {
-  loadState, saveState, sanitize, SIZES, SIZE_USE, LIMITS, BRAND_COLORS, LAYOUTS, PATTERNS, MEDIA_MOTIONS, TEXT_MOTIONS, POS,
-  getPref, setPref, putBlob, getBlob, allBlobKeys, delBlob, newMediaBox, newTextBox, newLayer,
+  loadState, saveState, sanitize, SIZES, SIZE_USE, LIMITS, BRAND_COLORS, LAYOUTS, PATTERNS, MEDIA_MOTIONS, TEXT_MOTIONS, WIDGET_MOTIONS, POS,
+  getPref, setPref, putBlob, getBlob, allBlobKeys, delBlob, newMediaBox, newTextBox, newWidgetBox, newLayer,
 } from './store.js';
 import { computePlacement, geometry, boardBoxes, signature, LAYOUT_INFO, overlap } from './layout.js';
 import { inspect, trimClear, cutOut } from './cutout.js';
@@ -10,11 +10,12 @@ import { DESIGNED, isDesigned, designedValid, designLimits, rowsAndCols, MIN } f
 import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP, isMark } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
+import { WIDGETS, WIDGET_LIMITS, widgetName, numberIn, cleanPercent, tagsFrom } from './widgetdata.js';
 import { TEXT_STYLES, styleById } from './textstyles.js';
 import { paletteFrom, suggestions, matches } from './palette.js';
 import { drawSample, SAMPLE_NAMES } from './samples.js';
 import { exportStill, exportGif, exportVideo, canScale, GIF_SIZES, VIDEO_SIZES, dimsFor, suggestedLength, hasMovement, videoType, videoExt } from './export.js';
-import { uid, debounce, mulberry32, shuffled, reducedMotion, onReducedMotionChange, sleep, isHex, mix, hexToRgb } from './util.js';
+import { uid, debounce, mulberry32, shuffled, reducedMotion, onReducedMotionChange, sleep, isHex, mix, hexToRgb, luminance } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -122,7 +123,8 @@ const board = new Board({
     if (!b) return;
     if (onBoard && !mq.matches && b.layers.length) { startTyping(id, layer); return; }
     select(id);
-    if (b.type === 'media' && !b.layers.length) openPicker({ kind: 'replace', box: id, index: 0 });
+    if (b.type === 'widget') focusWidget();
+    else if (b.type === 'media' && !b.layers.length) openPicker({ kind: 'replace', box: id, index: 0 });
     else focusFirstLayer();
   },
   onContext(id, x, y) { showBoxMenu(id, x, y); },
@@ -200,6 +202,7 @@ function select(id, { layer = null, quiet = false } = {}) {
   renderBox();
   renderMotion();
   if (selected && changed) {
+    if (!mq.matches && !quiet && getBox().type === 'widget') $('#sheetBody').scrollTop = 0; // numbers first
     if (!layer) spotlight(mq.matches ? lastTool : 'pictures', mq.matches);
     tipOnce('box');
   }
@@ -451,6 +454,8 @@ function placeNew(ids, target) {
   } else if (target && target.kind === 'addTo') {
     const b = getBox(target.box);
     if (b) b.media.push(...ids);
+  } else if (target && target.kind === 'avatar') {
+    addPics(target.box, ids);
   } else if (target && target.kind === 'cell') {
     if (S.boxes.length < LIMITS.boxes) {
       const b = pictureBox(ids[0]);
@@ -512,7 +517,7 @@ function deleteBox(id) {
   relayout();
   refresh('glide');
   commit();
-  toast(b.type === 'text' ? 'Text box deleted' : 'Box deleted · the file is still in your library', { label: 'Undo', run: undo });
+  toast(b.type === 'widget' ? `${widgetName(b)} deleted` : b.type === 'text' ? 'Text box deleted' : 'Box deleted · the file is still in your library', { label: 'Undo', run: undo });
 }
 
 function deleteLibItem(libId) {
@@ -525,6 +530,7 @@ function deleteLibItem(libId) {
     b.media = b.media.filter((x) => !goes.has(x));
     if (!b.media.length) removeBoxData(b.id);
   }
+  for (const b of S.boxes) if (b.widget?.pics) b.widget.pics = b.widget.pics.filter((x) => x !== libId);
   if (S.bg.imageId === libId) { S.bg.imageId = null; if (S.bg.type === 'image') S.bg.type = 'color'; }
   if (selected && !getBox()) select(null);
   relayout();
@@ -562,6 +568,35 @@ function addTextBox(styleId, cell) {
   commit();
   select(b.id);
   focusFirstLayer();
+}
+
+// Stats wear the brand: a kit colour behind, and the kit colour that shows best on it for the part that matters.
+const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function brandWidget(b) {
+  const cs = S.brand.colors;
+  if (!cs.length) return b;
+  const used = (c) => S.boxes.filter((x) => x.fill === c).length;
+  b.fill = cs.map((c, i) => [used(c) + i * 0.01, c]).sort((x, y) => x[0] - y[0])[0][1];
+  const on = cs.filter((c) => c !== b.fill && contrast(c, b.fill) >= 3).sort((x, y) => saturation(y) - saturation(x))[0];
+  if (on) b.widget.accent = on;
+  return b;
+}
+const saturation = (hex) => { const c = hexToRgb(hex); return Math.max(...c) - Math.min(...c); };
+
+function addWidget(kind, cell) {
+  if (S.boxes.length >= LIMITS.boxes) { toast(`The board holds ${LIMITS.boxes} boxes. Delete one to add a widget.`); return; }
+  const b = brandWidget(newWidgetBox(kind));
+  b.span[0] = Math.min(b.span[0], S.cols);
+  // picture circles start with the first pictures from the library
+  if (kind === 'avatars') b.widget.pics = pictures().filter((m) => m.kind === 'image').slice(0, 5).map((m) => m.id);
+  S.boxes.push(b);
+  S.order.push(b.id);
+  if (cell) setPin(b.id, [cell.c, cell.r, 1, 1]);
+  relayout();
+  refresh('glide');
+  commit();
+  select(b.id);
+  if (mq.matches) focusWidget(); // on a phone the keyboard would cover the board
 }
 
 function applyStyle(styleId) {
@@ -655,7 +690,7 @@ const mq = matchMedia('(min-width: 1100px)');
 let activeTab = 'pictures';
 let lastTool = 'pictures';
 const panel = (name) => $(`.panel[data-panel="${name}"]`);
-const ALL_PANELS = ['box', 'pictures', 'layout', 'board', 'brand', 'text', 'background', 'motion'];
+const ALL_PANELS = ['box', 'pictures', 'layout', 'board', 'brand', 'text', 'stats', 'background', 'motion'];
 
 // Panels that are not shown wait here, still in the page, so their controls stay up to date.
 const store = document.createElement('div');
@@ -1084,7 +1119,7 @@ function renderMotion() {
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
-    const what = b.type === 'text' ? (b.layers[0]?.text || 'Text') : b.media.length > 1 ? `Slideshow of ${b.media.length}` : libItem(b.media[0])?.name || 'Picture';
+    const what = b.type === 'widget' ? widgetName(b) : b.type === 'text' ? (b.layers[0]?.text || 'Text') : b.media.length > 1 ? `Slideshow of ${b.media.length}` : libItem(b.media[0])?.name || 'Picture';
     const how = [b.motion !== 'none' ? MOTION_NAMES[b.motion] : '', b.media.length > 1 ? 'slideshow' : '', b.media.some((id) => libItem(id)?.kind === 'video') ? 'video' : ''].filter(Boolean).join(' · ');
     btn.innerHTML = `${svg('sparkles', 14)}<span></span><small></small>`;
     $('span', btn).textContent = what;
@@ -1119,6 +1154,227 @@ function boxControls() {
   return boxCtls;
 }
 
+/* ---------- stat widgets: numbers, words and colours ---------- */
+// The Stats panel: each kind drawn as it would arrive on the board.
+function renderStats() {
+  const full = S.boxes.length >= LIMITS.boxes;
+  const colors = boardInk(S.bg);
+  const pics = pictures().filter((m) => m.kind === 'image').slice(0, 5).map((m) => m.id);
+  $('#statNote').textContent = full ? `The board is full (${LIMITS.boxes} boxes). Delete a box to add one of these.` : 'Tap one to add it, then type your own numbers.';
+  $('#statTiles').replaceChildren(...WIDGETS.map((w) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'style-btn stat-btn';
+    el.dataset.kind = w.id;
+    el.disabled = full;
+    el.setAttribute('aria-label', `Add to the board: ${w.name}`);
+    const box = brandWidget(newWidgetBox(w.id));
+    if (box.widget.pics) box.widget.pics = pics;
+    const c = document.createElement('canvas');
+    const [cw, ch] = [320, 240];
+    c.width = cw; c.height = ch;
+    drawBoxContent(c.getContext('2d'), S, box, cw, ch, assets, colors, { still: true, small: true });
+    const s = document.createElement('span');
+    s.textContent = w.name;
+    el.append(c, s);
+    el.addEventListener('click', () => addWidget(w.id));
+    return el;
+  }));
+}
+let wKey = '';
+let wUpdates = [];
+let wColors = null;
+const theWidget = () => getBox()?.widget || null;
+const widgetLive = () => { board.refresh(); commitSoon(); };
+function focusWidget() {
+  const f = $('#widgetFields input:not([type="range"]), #widgetFields textarea');
+  if (f) setTimeout(() => { f.focus({ preventScroll: true }); f.select(); }, 60);
+}
+
+// One labelled field. `bad` returns a short message when what was typed can't be used.
+let wId = 0;
+function wInput({ label, get, set, max, placeholder = '', hint = '', area = false, mode = '', hideLabel = false, bad = null }) {
+  const el = document.createElement('div');
+  el.className = 'w-field';
+  const id = `wf${++wId}`;
+  const input = document.createElement(area ? 'textarea' : 'input');
+  input.className = 'input';
+  input.id = id;
+  if (area) input.rows = 5; else { input.type = 'text'; input.autocomplete = 'off'; }
+  if (max) input.maxLength = max;
+  if (mode) input.inputMode = mode;
+  input.placeholder = placeholder;
+  if (hideLabel) input.setAttribute('aria-label', label);
+  else { const l = document.createElement('label'); l.className = 'mini-label'; l.htmlFor = id; l.textContent = label; el.append(l); }
+  el.append(input);
+  const note = document.createElement('span');
+  note.className = 'sub-note';
+  note.id = `${id}n`;
+  if (hint || bad) { el.append(note); input.setAttribute('aria-describedby', note.id); }
+  const check = () => {
+    const msg = bad ? bad(input.value) : '';
+    note.textContent = msg || hint;
+    note.hidden = !note.textContent;
+    if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+  };
+  input.addEventListener('input', () => { if (!theWidget()) return; set(input.value); widgetLive(); showAccent(); });
+  input.addEventListener('blur', () => { commitSoon.flush(); if (theWidget()) input.value = get(); check(); board.sync(S, 'glide'); renderMotion(); });
+  if (!area) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  wUpdates.push(() => { if (document.activeElement !== input) { input.value = get(); check(); } });
+  return el;
+}
+
+function wRing() {
+  const el = document.createElement('div');
+  el.className = 'slider';
+  el.innerHTML = '<div class="slider-head"><label for="wPct">Percentage</label><span class="w-pct"><input class="input" id="wPctNum" type="text" inputmode="decimal" maxlength="5" autocomplete="off" aria-label="Percentage, 0 to 100"><i>%</i></span></div><input type="range" id="wPct" min="0" max="100" step="1">';
+  const r = $('#wPct', el), n = $('#wPctNum', el);
+  r.addEventListener('input', () => { const w = theWidget(); if (!w) return; w.value = +r.value; n.value = r.value; setFill(r); widgetLive(); });
+  r.addEventListener('change', () => commit());
+  n.addEventListener('input', () => { const w = theWidget(); if (!w) return; w.value = cleanPercent(n.value); r.value = w.value; setFill(r); widgetLive(); });
+  n.addEventListener('blur', () => { commitSoon.flush(); const w = theWidget(); if (w) n.value = w.value; });
+  n.addEventListener('keydown', (e) => { if (e.key === 'Enter') n.blur(); });
+  wUpdates.push(() => { const w = theWidget(); if (document.activeElement !== n) n.value = w.value; if (document.activeElement !== r) r.value = w.value; setFill(r); });
+  return el;
+}
+
+function wBars(count) {
+  const wrap = document.createElement('div');
+  wrap.className = 'w-bars';
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-label', 'Bars');
+  wrap.insertAdjacentHTML('beforeend', '<div class="w-bar w-bar-head" aria-hidden="true"><span>Name</span><span>Number</span><span></span><span></span></div>');
+  for (let i = 0; i < count; i++) {
+    const row = document.createElement('div');
+    row.className = 'w-bar';
+    const bar = () => theWidget()?.bars?.[i];
+    row.append(
+      wInput({ label: `Bar ${i + 1} name`, hideLabel: true, max: WIDGET_LIMITS.barLabel, get: () => bar()?.label ?? '', set: (v) => { const b = bar(); if (b) b.label = v; } }),
+      wInput({ label: `Bar ${i + 1} number`, hideLabel: true, max: WIDGET_LIMITS.value, get: () => bar()?.value ?? '', set: (v) => { const b = bar(); if (b) b.value = v; }, bad: (v) => (numberIn(v) === null ? 'Type a number, like 57 or 57K' : '') }),
+    );
+    row.insertAdjacentHTML('beforeend', `<button type="button" class="icon-btn w-hi" aria-label="Highlight bar ${i + 1}" title="Highlight this bar"><span></span></button><button type="button" class="icon-btn danger" aria-label="Remove bar ${i + 1}" title="Remove">${svg('x', 15, 2)}</button>`);
+    const [hi, rm] = $$('button', row);
+    hi.addEventListener('click', () => { const w = theWidget(); if (!w) return; w.hi = w.hi === i ? -1 : i; board.refresh(); commit(); renderBox(); });
+    rm.disabled = count < 2;
+    rm.addEventListener('click', () => {
+      const w = theWidget();
+      if (!w || w.bars.length < 2) return;
+      w.bars.splice(i, 1);
+      if (w.hi === i) w.hi = -1; else if (w.hi > i) w.hi--;
+      board.refresh(); commit(); renderBox();
+    });
+    wUpdates.push(() => hi.setAttribute('aria-pressed', String(theWidget().hi === i)));
+    wrap.append(row);
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'btn btn-line';
+  add.innerHTML = `${svg('plus', 14, 2)}<span>Add a bar</span>`;
+  add.disabled = count >= WIDGET_LIMITS.bars;
+  add.addEventListener('click', () => {
+    const w = theWidget();
+    if (!w || w.bars.length >= WIDGET_LIMITS.bars) return;
+    w.bars.push({ label: '', value: '0' });
+    board.refresh(); commit(); renderBox();
+    const rows = $$('#widgetFields .w-bar');
+    $('input', rows[rows.length - 1]).focus();
+  });
+  const note = document.createElement('p');
+  note.className = 'note';
+  note.textContent = `Tap the dot to highlight one bar, or tap it again to colour them all. Up to ${WIDGET_LIMITS.bars} bars.`;
+  wrap.append(add, note);
+  return wrap;
+}
+
+function addPics(boxId, ids) {
+  const w = getBox(boxId)?.widget;
+  if (!w?.pics) return;
+  const pics = ids.filter((id) => libItem(id)?.kind === 'image' && !w.pics.includes(id));
+  w.pics = [...w.pics, ...pics].slice(0, WIDGET_LIMITS.pics);
+}
+function wPics() {
+  const wrap = document.createElement('div');
+  wrap.className = 'w-field';
+  wrap.innerHTML = `<div class="row-head"><span class="mini-label">Pictures</span><span class="count mono"></span></div><p class="note"></p><ul class="thumbs w-pics" aria-label="Pictures in the circles"></ul><button type="button" class="btn btn-line">${svg('imagePlus', 15)}<span>Add from your device or samples</span></button>`;
+  $('button', wrap).addEventListener('click', () => openPicker({ kind: 'avatar', box: selected }));
+  const ul = $('.w-pics', wrap);
+  let key = null;
+  wUpdates.push(() => {
+    const w = theWidget();
+    const imgs = pictures().filter((m) => m.kind === 'image');
+    const k = imgs.map((m) => m.id).join();
+    if (k !== key) {
+      key = k;
+      ul.replaceChildren(...imgs.map((m) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-pic';
+        btn.dataset.id = m.id;
+        btn.setAttribute('aria-label', m.name);
+        btn.append(mediaThumb(assets.get(m.id), 'image'));
+        btn.insertAdjacentHTML('beforeend', '<b class="mono" aria-hidden="true"></b>');
+        btn.addEventListener('click', () => {
+          const ww = theWidget();
+          if (!ww?.pics) return;
+          if (ww.pics.includes(m.id)) ww.pics = ww.pics.filter((x) => x !== m.id);
+          else if (ww.pics.length >= WIDGET_LIMITS.pics) { toast(`Up to ${WIDGET_LIMITS.pics} pictures. Take one out first.`); return; } else ww.pics.push(m.id);
+          board.refresh(); commit(); renderBox();
+        });
+        li.append(btn);
+        return li;
+      }));
+    }
+    $('.count', wrap).textContent = `${w.pics.length} of ${WIDGET_LIMITS.pics}`;
+    $('.note', wrap).textContent = imgs.length ? 'Tap a picture to put it in or take it out. They line up in the order you tap.' : 'Add pictures to fill the circles.';
+    $$('.w-pic', ul).forEach((b) => {
+      const at = w.pics.indexOf(b.dataset.id);
+      b.setAttribute('aria-pressed', String(at >= 0));
+      $('b', b).textContent = at >= 0 ? at + 1 : '';
+    });
+  });
+  return wrap;
+}
+
+function buildWidgetFields(w) {
+  wUpdates = [];
+  const text = (key, label, more = {}) => wInput({ label, max: WIDGET_LIMITS.label, get: () => theWidget()?.[key] ?? '', set: (v) => { const x = theWidget(); if (x) x[key] = v; }, ...more });
+  switch (w.kind) {
+    case 'ring': return [wRing(), text('label', 'Label')];
+    case 'number': return [
+      text('value', 'Number', { max: WIDGET_LIMITS.value, placeholder: '57K' }),
+      text('change', 'Change', { max: WIDGET_LIMITS.value, placeholder: '+10%', hint: 'Start with + or − to get an arrow. Leave it empty for none.' }),
+      text('label', 'Label'),
+    ];
+    case 'bars': return [text('label', 'Title'), wBars(w.bars.length)];
+    case 'avatars': return [wPics(), text('more', 'Extra circle', { max: 6, placeholder: '+12', hint: 'Shown after the last picture. Leave it empty for none.' }), text('label', 'Label')];
+    default: return [
+      text('label', 'Title'),
+      wInput({ label: 'Tags', area: true, get: () => (theWidget()?.tags || []).join('\n'), set: (v) => { const x = theWidget(); if (x) x.tags = tagsFrom(v); }, hint: `One on each line, or with commas. Up to ${WIDGET_LIMITS.tags}, ${WIDGET_LIMITS.tag} letters each.` }),
+    ];
+  }
+}
+// picture circles only need this colour when there is an extra circle
+function showAccent() { const w = theWidget(); wColors.accent.el.hidden = w.kind === 'avatars' && !w.more.trim(); }
+const ACCENT_LABEL = { ring: 'Ring colour', number: 'Change colour', bars: 'Bar colour', avatars: 'Extra circle colour', tags: 'Tag colour' };
+function renderWidget(b) {
+  const w = b.widget;
+  const key = [b.id, w.kind, w.bars ? w.bars.length : ''].join('|');
+  if (key !== wKey) { wKey = key; $('#widgetFields').replaceChildren(...buildWidgetFields(w)); }
+  if (!wColors) {
+    const col = (k) => colorCtl({ label: '', get: () => theWidget()?.[k] || 'auto', set: (v) => { const x = theWidget(); if (x) x[k] = v === 'auto' ? null : v; }, auto: true });
+    wColors = { accent: col('accent'), ink: col('ink'), fill: colorCtl({ label: 'Box fill', get: () => getBox()?.fill ?? null, set: (v) => { const x = getBox(); if (x) x.fill = v; }, auto: true, none: true }) };
+    const name = (c, label) => { $('.row-head span', c.el).textContent = label; $('.hex', c.el).setAttribute('aria-label', `${label}: colour code`); $('input[type="color"]', c.el)?.setAttribute('aria-label', `${label}: pick any colour`); };
+    wColors.name = name;
+    for (const k of ['accent', 'ink', 'fill']) { wColors[k].onChange(() => board.refresh()); $('#widgetColors').append(wColors[k].el); }
+  }
+  for (const k of ['accent', 'ink', 'fill']) wColors[k].update();
+  wColors.name(wColors.accent, ACCENT_LABEL[w.kind]);
+  wColors.name(wColors.ink, 'Text colour');
+  showAccent();
+  for (const fn of wUpdates) fn();
+}
+
 function renderBoxSize() {
   const b = getBox();
   if (!b) return;
@@ -1140,14 +1396,15 @@ function renderBox(rebuild = false) {
   const b = getBox();
   if (!b) return;
   const c = boxControls();
-  const isText = b.type === 'text';
+  const isText = b.type === 'text', isWidget = b.type === 'widget';
   const kinds = b.media.map((id) => libItem(id)?.kind);
-  const isLogo = !isText && isMark(libItem(b.media[0]));
-  $('#hBox').textContent = isLogo ? 'Logo box' : isText && !b.layers.length ? (b.swatches ? 'Your colours' : 'Colour box') : isText ? 'Text box' : b.media.length > 1 ? `Slideshow · ${b.media.length}` : kinds[0] === 'video' ? 'Video box' : 'Picture box';
-  $$('.panel[data-panel="box"] [data-for]').forEach((el) => (el.hidden = el.dataset.for !== b.type));
+  const isLogo = b.type === 'media' && isMark(libItem(b.media[0]));
+  $('#hBox').textContent = isWidget ? widgetName(b) : isLogo ? 'Logo box' : isText && !b.layers.length ? (b.swatches ? 'Your colours' : 'Colour box') : isText ? 'Text box' : b.media.length > 1 ? `Slideshow · ${b.media.length}` : kinds[0] === 'video' ? 'Video box' : 'Picture box';
+  $$('.panel[data-panel="box"] [data-for]').forEach((el) => (el.hidden = !el.dataset.for.split(' ').includes(b.type)));
   renderBoxSize();
 
-  if (!isText) {
+  if (isWidget) renderWidget(b);
+  else if (!isText) {
     const onColor = b.fit === 'contain' && b.pad > 0;
     const ci = cropIndexFor(b), cid = b.media[ci], cutNow = libItem(cid)?.role === 'cut';
     $('#cutCtl').hidden = isLogo || !(cutNow || assets.get(cid)?.plain);
@@ -1203,7 +1460,7 @@ function renderBox(rebuild = false) {
   b.layers.forEach((l, i) => { const card = layerCards.get(l.id); if (card) card.update(l, i, b.layers.length); });
 
   const chips = $('#boxMotionChips');
-  const list = isText ? TEXT_MOTIONS : MEDIA_MOTIONS;
+  const list = isWidget ? WIDGET_MOTIONS : isText ? TEXT_MOTIONS : MEDIA_MOTIONS;
   if (chips.dataset.kind !== b.type) {
     chips.dataset.kind = b.type;
     chips.replaceChildren(...list.map((m) => {
@@ -1444,6 +1701,8 @@ function showBoxMenu(id, x, y) {
     items.push({ text: 'Move the picture…', icon: 'move', run: () => { select(id, { quiet: true }); board.startAdjust(id); } });
     items.push({ text: b.fit === 'cover' ? 'Show all of it' : 'Fill the box', icon: 'maximize', run: () => { b.fit = b.fit === 'cover' ? 'contain' : 'cover'; board.refresh(); commit(); renderAll(); } });
     items.push({ text: b.layers.length ? 'Edit caption' : 'Add a caption', icon: 'type', run: () => { select(id); if (!b.layers.length) addLayer(); else if (!mq.matches) startTyping(id); else focusFirstLayer(); } });
+  } else if (b.type === 'widget') {
+    items.push({ text: 'Edit the numbers', icon: 'pencil', run: () => { select(id); if (mq.matches) focusWidget(); } });
   } else {
     items.push({ text: 'Edit text', icon: 'pencil', run: () => { if (!mq.matches) return startTyping(id); select(id); focusFirstLayer(); } });
     items.push({ text: 'Add another line of text', icon: 'type', run: () => { select(id); addLayer(); } });
@@ -1458,12 +1717,19 @@ function showBoxMenu(id, x, y) {
 function showCellMenu(c, r, x, y) {
   select(null);
   if (S.boxes.length >= LIMITS.boxes) { toast(`The board holds ${LIMITS.boxes} boxes. Delete one to add here.`); return; }
-  openMenu([
-    { text: 'Picture or video here…', icon: 'imagePlus', run: () => openPicker({ kind: 'cell', c, r }) },
+  openMenu(addItems({ c, r }), x, y);
+}
+
+function addItems(cell) {
+  return [
+    { text: 'Picture or video here…', icon: 'imagePlus', run: () => openPicker({ kind: 'cell', ...cell }) },
     '-',
-    { label: 'Text here' },
-    ...TEXT_STYLES.map((st) => ({ text: st.name, icon: 'type', run: () => addTextBox(st.id, { c, r }) })),
-  ], x, y);
+    { label: 'Stats' },
+    ...WIDGETS.map((w) => ({ text: w.name, icon: w.icon, run: () => addWidget(w.id, cell) })),
+    '-',
+    { label: 'Text' },
+    ...TEXT_STYLES.map((st) => ({ text: st.name, icon: 'type', run: () => addTextBox(st.id, cell) })),
+  ];
 }
 
 /* ================= brand kit ================= */
@@ -1524,7 +1790,7 @@ function placesOf(hex) {
   const out = [];
   const see = (o, k) => { if (o[k] === hex) out.push((v) => { o[k] = v; }); };
   for (const k of ['c1', 'c2', 'c3', 'pcolor']) see(S.bg, k);
-  for (const b of S.boxes) { see(b, 'fill'); see(b, 'tint'); for (const l of b.layers) see(l, 'color'); }
+  for (const b of S.boxes) { see(b, 'fill'); see(b, 'tint'); if (b.widget) { see(b.widget, 'accent'); see(b.widget, 'ink'); } for (const l of b.layers) see(l, 'color'); }
   return out;
 }
 function addBrandBoxes(keys) {
@@ -1679,7 +1945,7 @@ function pickItem(label, thumb, go) {
 function openPicker(target) {
   closeMenu();
   pickTarget = target;
-  const titles = { replace: 'Replace with…', addTo: 'Add to this box', cell: 'Put in this spot', bg: 'Background picture' };
+  const titles = { replace: 'Replace with…', addTo: 'Add to this box', cell: 'Put in this spot', avatar: 'Add to the circles', bg: 'Background picture' };
   $('#pickTitle').textContent = titles[target.kind];
   const imagesOnly = target.kind === 'bg';
   $('#pickLib').replaceChildren(...pictures().filter((m) => !imagesOnly || m.kind === 'image').map((m) => {
@@ -1703,6 +1969,8 @@ function useLibFor(libId, target) {
     const b = pictureBox(libId);
     S.boxes.push(b); S.order.push(b.id);
     setPin(b.id, [target.c, target.r, 1, 1]);
+  } else if (target.kind === 'avatar') {
+    addPics(target.box, [libId]);
   } else if (target.kind === 'bg') {
     S.bg.imageId = libId; S.bg.type = 'image';
     const pal = paletteFor([libId]); if (pal[0]) S.bg.c1 = pal[0];
@@ -1737,6 +2005,7 @@ function renderAll() {
   renderLayouts();
   renderBoardPanel();
   renderTextPanel();
+  renderStats();
   renderBackground();
   renderMotion();
   renderBrand();
@@ -1967,7 +2236,7 @@ function bind() {
 
   // files
   const fileInput = $('#fileInput');
-  const choose = (target = null) => { pendingTarget = target; fileInput.accept = target && target.kind === 'bg' ? 'image/*' : 'image/*,video/*'; fileInput.click(); };
+  const choose = (target = null) => { pendingTarget = target; fileInput.accept = target && ['bg', 'avatar'].includes(target.kind) ? 'image/*' : 'image/*,video/*'; fileInput.click(); };
   $('#dropzone').addEventListener('click', () => choose());
   $('#emptyChoose').addEventListener('click', () => choose());
   $('#pickDevice').addEventListener('click', () => { const t = pickTarget; pick.close(); choose(t); });

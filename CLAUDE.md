@@ -47,6 +47,11 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Fonts: a curated set to pick from; the board default is a sans (Geist), never a serif imposed by the app.
 - No automatic counts on the board (e.g. "6 pieces of work"). Only text the user writes appears.
 
+**Stats** (live in grid boxes, like pictures)
+- Five kinds: progress ring, number + change, bar chart (up to 8 bars, one can be highlighted), picture circles, tags.
+- Every number and word is typed by the user. New ones start with example numbers, like the text styles do.
+- They arrive in the brand colours when there is a kit. Bars always start at zero, and a number is never cut short.
+
 **Brand**
 - Add a logo (and an icon, if there is one), or just type the brand name. Up to six brand colours, taken from the logo or the pictures, or picked by hand.
 - These make ready-made boxes: logo, icon, logo on light, your colours, one colour. Add one at a time or as a set; they move, resize and delete like any other box.
@@ -90,6 +95,10 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 
 ## Decisions (settled with the owner)
 
+2026-12-30, eighth round (stats):
+- **Stat boxes are in,** as their own tool, "Stats". This replaces "No stat box" from the second round. Still no automatic counts.
+- **Stats never take the "one big picture" place** in a designed layout, and only the whole box can move (float, pulse).
+
 2026-12-28, seventh round (picture backgrounds):
 - **The colour behind a picture comes from the brand kit:** one the picture stands out on, shared out across the board. Without a kit it is a soft tint of the picture.
 - **Backgrounds are only taken out when asked,** and only plain ones; photos of real scenes are left alone.
@@ -122,7 +131,7 @@ On a phone: drop five pictures, shuffle twice, add a title, and download a sharp
 - **Video in and out.** Videos can go in boxes; downloads include a video file made in the browser (MP4 where supported, WebM otherwise). Still nothing is uploaded.
 - **Resizing: handles that snap to grid cells**, others move out of the way, plus steppers in the side panel.
 - **Text: Option A.** Text lives in grid boxes (whole bento can be text) and can be a caption over a picture box. Text boxes start from styles with different sizes and positions (including a number style), and a box can hold several pieces of text.
-- **No stat box and no automatic counts on the board.**
+- **No automatic counts on the board.** (Stat boxes came in the eighth round.)
 - **Motion:** whole-board motion is an intro only; anything that loops is set per box.
 - **Tool rail:** each rail button opens its own panel (one at a time). The right side shows the selected box, or board settings when nothing is selected.
 - **Boxes on the board: max 12.** The library itself has no limit.

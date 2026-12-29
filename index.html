@@ -58,6 +58,7 @@
       <button type="button" class="rail-btn" data-tool="layout" title="Layout"><i data-icon="layout" data-size="20"></i><span>Layout</span></button>
       <button type="button" class="rail-btn" data-tool="brand" title="Brand"><i data-icon="badge" data-size="20"></i><span>Brand</span></button>
       <button type="button" class="rail-btn" data-tool="text" title="Text"><i data-icon="type" data-size="20"></i><span>Text</span></button>
+      <button type="button" class="rail-btn" data-tool="stats" title="Stats"><i data-icon="chartColumn" data-size="20"></i><span>Stats</span></button>
       <button type="button" class="rail-btn" data-tool="background" title="Background"><i data-icon="palette" data-size="20"></i><span>Background</span></button>
       <button type="button" class="rail-btn" data-tool="motion" title="Motion"><i data-icon="sparkles" data-size="20"></i><span>Motion</span></button>
     </nav>
@@ -102,6 +103,7 @@
       <button type="button" class="tab" role="tab" data-tab="layout"><i data-icon="layout" data-size="20"></i><span>Layout</span></button>
       <button type="button" class="tab" role="tab" data-tab="brand"><i data-icon="badge" data-size="20"></i><span>Brand</span></button>
       <button type="button" class="tab" role="tab" data-tab="text"><i data-icon="type" data-size="20"></i><span>Text</span></button>
+      <button type="button" class="tab" role="tab" data-tab="stats"><i data-icon="chartColumn" data-size="20"></i><span>Stats</span></button>
       <button type="button" class="tab" role="tab" data-tab="background"><i data-icon="palette" data-size="20"></i><span>Background</span></button>
       <button type="button" class="tab" role="tab" data-tab="motion"><i data-icon="sparkles" data-size="20"></i><span>Motion</span></button>
     </nav>
@@ -182,6 +184,12 @@
       <h3 class="block-title">On the board</h3>
       <ul class="text-list" id="textList"></ul>
     </div>
+  </section>
+
+  <section class="panel" data-panel="stats" aria-labelledby="hStats">
+    <div class="panel-head"><h2 id="hStats">Stats</h2></div>
+    <p class="note" id="statNote"></p>
+    <div class="styles" id="statTiles" role="group" aria-label="Stats to add"></div>
   </section>
 
   <section class="panel" data-panel="background" aria-labelledby="hBg">
@@ -308,6 +316,11 @@
         <button class="icon-btn" type="button" id="boxClose" aria-label="Done" title="Done (Esc)"><i data-icon="x" data-size="16"></i></button>
       </div>
     </div>
+    <div class="block" id="widgetBlock" data-for="widget" data-spot="stats pictures text background">
+      <h3 class="block-title" id="widgetTitle">Numbers and words</h3>
+      <div class="w-fields" id="widgetFields"></div>
+    </div>
+
     <div class="block" data-spot="layout">
       <div class="row-head"><h3 class="block-title">Size</h3><button class="link-btn" type="button" id="sizeReset">Let the layout decide</button></div>
       <div class="two-steppers">
@@ -385,7 +398,12 @@
       <div id="boxFill"></div>
     </div>
 
-    <div class="block" data-spot="text">
+    <div class="block" data-for="widget" data-spot="background">
+      <h3 class="block-title">Colours</h3>
+      <div class="color-stack" id="widgetColors"></div>
+    </div>
+
+    <div class="block" data-for="media text" data-spot="text">
       <div class="row-head"><h3 class="block-title" id="layersTitle">Text</h3><button class="btn btn-line btn-sm" type="button" id="layerAdd"><i data-icon="plus" data-size="14" data-stroke="2"></i><span>Add text</span></button></div>
       <div class="ctl-row" id="scrimRow">
         <div class="ctl-label"><span>Shade behind text</span><small>keeps captions readable</small></div>
