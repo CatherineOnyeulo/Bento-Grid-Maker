@@ -426,6 +426,19 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
 .look[aria-pressed="true"] { color: var(--text); font-weight: 500; }
 .look[aria-pressed="true"] .look-pic { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 
+/* my layouts */
+.my-layouts { display: flex; flex-direction: column; gap: var(--s-3); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.mine-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s-2); align-items: center; }
+.mine-form[hidden] { display: none; }
+.mine-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.mine-grid:empty { display: none; }
+.mine { position: relative; min-width: 0; }
+.mine.new { animation: pop-in 260ms var(--ease-out) both; }
+.mine .layout-btn { width: 100%; height: 100%; padding: 10px 10px 8px; gap: 8px; font-size: var(--fs-label); text-align: left; }
+.mine .layout-btn svg { height: 80px; padding: 0; }
+.mine .layout-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 26px; line-height: 20px; }
+.mine-more { position: absolute; right: 4px; bottom: 4px; width: 28px; height: 28px; }
+
 /* brand kit */
 .logo-slots { display: grid; grid-template-columns: 2fr 1fr; gap: var(--s-2); }
 .logo-slot { position: relative; height: 92px; }
@@ -696,6 +709,14 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bo
   .logo-del { width: 32px; height: 32px; }
   .layouts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .layout-btn { padding: 8px 4px 7px; }
+  .mine-form .input { height: 44px; font-size: 16px; } /* 16px: phones don't zoom in on it */
+  .mine-form .btn, .mine-form .icon-btn { height: 44px; }
+  .mine-form .icon-btn { width: 44px; }
+  #mineSave { height: 40px; }
+  .mine .layout-btn svg { height: 72px; }
+  .mine-more { width: 44px; height: 44px; right: 0; bottom: 0; }
+  .mine .layout-btn { padding: 10px 10px 12px; }
+  .mine .layout-btn span { padding-right: 36px; }
   .layout-btn svg { padding: 0 4px; }
   .styles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .patterns { grid-template-columns: repeat(6, minmax(0, 1fr)); }

@@ -25,6 +25,7 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Three designed layouts, made to look like a brand presentation: **Rows** (bands with one, two or three boxes), **Staggered** (columns whose edges don't line up, often with one wide box across two) and **Showcase** (one big picture, small boxes around it). Each picks which box suits which place, and always fills the board.
 - Nine simple grids, each shown as a live preview of your own boxes: Fit, Mosaic, Columns, Hero, Spotlight, Banner, Split, Even, Zigzag.
 - "Fit": tall pictures get tall boxes, wide pictures get wide boxes.
+- **My layouts:** "Save this layout" keeps the grid on screen under a name, with a live preview. It works with other pictures, other numbers of boxes and all four sizes; each box goes to the place that suits its shape. Rename and delete. Only the places are saved, in this browser.
 - **Shuffle** moves the boxes to new places with a smooth glide — never a jump.
 - Drag one box onto another to swap them; drop a box on an empty cell to move it there.
 
@@ -65,6 +66,7 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Columns (2–6), rows (auto, or 2–10), gap, corner roundness.
 - Background: colour, gradient (linear / radial / soft mesh, angle, 2–3 colours), pattern (dots, grid, lines, checks, waves, plus; colour, scale), or a picture (blur, shade). Grain can be added on top of any.
 - Background can be themed from the pictures.
+- **Looks:** 12 one-tap looks at the top of the Background panel. Each sets the background, gap, corners and the colours of text and stat boxes, and gives captions a shade strong enough for any picture. Undo brings back what was there.
 - Every colour control has swatches plus a "+" that opens a full colour picker and a hex field.
 
 **Motion**
@@ -94,6 +96,12 @@ Designers, creators, makers and small businesses who want to show several pieces
 On a phone: drop five pictures, shuffle twice, add a title, and download a sharp 4:5 picture you would post today.
 
 ## Decisions (settled with the owner)
+
+2026-12-30, ninth round (looks and saved layouts):
+- **Looks never change** pictures, logos, brand colour boxes, words, fonts, sizes or the layout. All their text reads at 4.5 to 1 or better.
+- **The stronger caption shade belongs to looks only.** Boards that have not used one are drawn as before.
+- **The 12 built-in layouts are enough.** Saved layouts sit above them and never change them.
+- **Shuffle on a saved layout** keeps the places and moves the boxes between them.
 
 2026-12-30, eighth round (stats):
 - **Stat boxes are in,** as their own tool, "Stats". This replaces "No stat box" from the second round. Still no automatic counts.

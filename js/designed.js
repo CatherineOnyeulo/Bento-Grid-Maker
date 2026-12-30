@@ -3,9 +3,10 @@
 // The tree always fills the board exactly, so resizing, adding or deleting a box never leaves a hole.
 import { SIZES } from './store.js';
 import { mulberry32 } from './util.js';
+import { isMine, withPlaces, keepPlaces, withSizes } from './mylayouts.js';
 
 export const DESIGNED = ['rows', 'staggered', 'showcase'];
-export const isDesigned = (layout) => DESIGNED.includes(layout);
+export const isDesigned = (layout) => DESIGNED.includes(layout) || isMine(layout); // both work on a fine grid and pick which box goes where
 export const MIN = 2; // smallest box, in cells of the fine grid
 
 // A fine grid of roughly square cells, so edges can sit almost anywhere.
@@ -193,7 +194,7 @@ function targetOf(S, box) {
   if (m && box.pad) return Math.max(0.7, Math.min(1.7, m.w / m.h)); // stands on a colour, so the box need not match it
   return m ? (m.w || 1) / (m.h || 1) : 1;
 }
-function assign(S, boxes, rects, heroAt, W, H, C, R, rnd) {
+function assign(S, boxes, rects, heroAt, W, H, C, R, rnd, loose = 0.12) {
   const n = boxes.length;
   const px = rects.map(([, , w, h]) => ({ a: (w * W / C) / (h * H / R), area: (w * h) / (C * R) }));
   const cost = boxes.map((b) => {
@@ -207,7 +208,7 @@ function assign(S, boxes, rects, heroAt, W, H, C, R, rnd) {
       else if (text) v += Math.max(0, 0.05 - p.area) * 12 + Math.max(0, p.area - 0.2) * 3;
       if (b.type === 'widget') v += Math.max(0, 0.09 - p.area) * 14; // numbers need room to be read
       else if (b.pad && !text) v += Math.max(0, 0.08 - p.area) * 14; // a picture with space around it needs room
-      return v + rnd() * 0.12;
+      return v + rnd() * loose;
     });
   });
   const at = boxes.map((_, i) => i); // box -> place
@@ -292,6 +293,7 @@ const keyOf = (S) => [S.layout, S.aspect, S.seed, S.dcols || 0, S.drows || 0].jo
 
 // Same result shape as the other layouts, plus `order`: a new layout chooses which box suits which place.
 export function computeDesigned(S, boxes, pinsIn) {
+  if (isMine(S.layout)) return computeMine(S, boxes, pinsIn);
   const [C, R] = FINE[S.aspect];
   if (!boxes.length) return { grid: { C, R }, placement: {}, pins: {} };
   const have = new Set(boxes.map((b) => b.id));
@@ -306,6 +308,44 @@ export function computeDesigned(S, boxes, pinsIn) {
   const placement = place(plan.root, plan.ids, pins, C, R);
   for (const id of Object.keys(pins)) pins[id] = placement[id].slice();
   return { grid: { C, R, plan: { key: keyOf(S), root: plan.root, ids: plan.ids } }, placement, pins, order: plan.ids.slice() };
+}
+// A layout the user saved: its own places, with each box given the one that suits its shape.
+function computeMine(S, boxes, pinsIn) {
+  const [W, H] = SIZES[S.aspect];
+  const T = S.mine;
+  if (!boxes.length) return { grid: { C: T.C, R: T.R }, placement: {}, pins: {} };
+  const now = boxes.map((b) => b.id);
+  let pins = Object.fromEntries(Object.entries(pinsIn).filter(([id]) => now.includes(id)));
+  const old = S.grid && S.grid.plan;
+  let plan = null;
+  if (old && old.key === keyOf(S) && Array.isArray(old.cells) && Array.isArray(old.ids) && old.cells.length === old.ids.length) {
+    const t = { C: S.grid.C, R: S.grid.R, cells: old.cells };
+    if (old.ids.length === now.length && old.ids.every((id) => now.includes(id))) plan = { ...t, ids: old.ids };
+    else if (Object.keys(pins).length) plan = keepPlaces(t, old.ids, now, W, H);
+  }
+  if (!plan) {
+    pins = {};
+    const t = withPlaces(T, now.length, W, H);
+    const area = t.cells.map((p) => p[2] * p[3]);
+    const big = area.indexOf(Math.max(...area));
+    const stands = area.every((a, i) => i === big || a * 1.5 <= area[big]); // one place is clearly the biggest: for a picture
+    const rnd = mulberry32((S.seed * 7919 + now.length * 131) >>> 0);
+    plan = { ...t, ids: assign(S, boxes, t.cells, stands ? big : -1, W, H, t.C, t.R, rnd, S.mine.mix ? 1.2 : 0).order };
+  }
+  let placement;
+  for (let i = 0, was = null; i < 6 && was !== JSON.stringify(pins); i++) { // until the hand-made sizes agree with each other
+    was = JSON.stringify(pins);
+    const cells = withSizes(plan, plan.ids, pins);
+    placement = Object.fromEntries(plan.ids.map((id, k) => [id, cells[k]]));
+    for (const id of Object.keys(pins)) pins[id] = placement[id].slice();
+  }
+  return { grid: { C: plan.C, R: plan.R, plan: { key: keyOf(S), cells: plan.cells, ids: plan.ids } }, placement, pins, order: plan.ids.slice() };
+}
+// The board already looks like the layout it was just saved as: nothing should move.
+export function wearMine(S) {
+  if (S.mine.cells.length !== S.order.length) return false;
+  S.grid = { C: S.mine.C, R: S.mine.R, plan: { key: keyOf(S), cells: S.mine.cells, ids: S.order.slice() } };
+  return true;
 }
 export const designedValid = (S) => !!(S.grid.plan && S.grid.plan.key === keyOf(S));
 export function rowsAndCols(S) { // what the layout uses now, for the Columns and Rows controls
