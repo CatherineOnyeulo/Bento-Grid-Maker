@@ -1,6 +1,6 @@
 import { hydrateIcons, setIcon, svg } from './icons.js';
 import {
-  loadState, saveState, sanitize, SIZES, SIZE_USE, LIMITS, BRAND_COLORS, LAYOUTS, PATTERNS, MEDIA_MOTIONS, TEXT_MOTIONS, WIDGET_MOTIONS, POS,
+  sanitize, defaultState, SIZES, SIZE_USE, LIMITS, BRAND_COLORS, LAYOUTS, PATTERNS, MEDIA_MOTIONS, TEXT_MOTIONS, WIDGET_MOTIONS, POS,
   getPref, setPref, putBlob, getBlob, allBlobKeys, delBlob, newMediaBox, newTextBox, newWidgetBox, newLayer,
 } from './store.js';
 import { computePlacement, geometry, boardBoxes, signature, LAYOUT_INFO, overlap } from './layout.js';
@@ -8,6 +8,9 @@ import { inspect, trimClear, cutOut } from './cutout.js';
 import { readLogo, kitColors, brandBoxes, BRAND_SET } from './brand.js';
 import { isMine, loadMine, saveMine, freeName, fromBoard } from './mylayouts.js';
 import { DESIGNED, isDesigned, designedValid, wearMine, designLimits, rowsAndCols, MIN } from './designed.js';
+import {
+  startBoard, listBoards, readBoard, writeBoard, dropBoard, setCurrent, boardTitle, hasBrand, isBlank, usedFiles, joinLibrary, forgetFile, filesInUse, copyOf, editedText, thumbKey,
+} from './boards.js';
 import { Board } from './board.js';
 import { drawBoxContent, drawBackground, boardInk, cropOf, DEFAULT_CROP, isMark } from './draw.js';
 import { FONTS, fontById, cssFamily, onFontLoaded, fontsReadyFor } from './fonts.js';
@@ -23,7 +26,7 @@ import { uid, debounce, mulberry32, shuffled, reducedMotion, onReducedMotionChan
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-let S = loadState();
+let { id: boardId, at: editedAt, s: S } = startBoard();
 const assets = new Map(); // id -> { kind, img, small, url, w, h } | { kind: 'video', el, url, w, h }
 let selected = null;
 let focusLayer = null;
@@ -42,12 +45,15 @@ const libItem = (id) => S.library.find((m) => m.id === id) || null;
 const saveEl = $('#saveState');
 let blobsOk = true;
 function setSaveState(state, text) { saveEl.dataset.state = state; saveEl.querySelector('.txt').textContent = text; }
+let dirty = false; // changed since it was last saved
 const persist = debounce(() => {
-  if (!saveState(S)) setSaveState('error', 'Not saved: browser storage is full');
+  if (!dirty) return;
+  dirty = !writeBoard(boardId, S, editedAt);
+  if (dirty) setSaveState('error', 'Not saved: browser storage is full');
   else if (!blobsOk) setSaveState('error', 'Some files can’t be kept in this browser');
   else setSaveState('idle', 'Saved in this browser');
 }, 300);
-function touch() { setSaveState('saving', 'Saving…'); persist(); }
+function touch() { dirty = true; editedAt = Date.now(); setSaveState('saving', 'Saving…'); persist(); }
 
 let lastSnap = '';
 const past = [];
@@ -540,7 +546,8 @@ function deleteLibItem(libId) {
   refresh('glide');
   commit();
   updatePalette();
-  toast(`${m.kind === 'video' ? 'Video' : 'Picture'} removed from your library`, { label: 'Undo', run: undo });
+  const still = forgetFile([...goes], boardId);
+  toast(`${m.kind === 'video' ? 'Video' : 'Picture'} removed from your library${still ? '. Your other boards keep it' : ''}`, { label: 'Undo', run: undo });
 }
 
 function duplicateBox(id) {
@@ -1810,9 +1817,12 @@ function nextTip() { const n = tipQueue.shift(); if (n) { tipId = n; setTimeout(
 window.addEventListener('resize', () => { if (tipEl) closeTip(false); });
 
 /* ================= menus ================= */
+// While a window is open, menus and messages must sit inside it to be seen and tapped.
+const onTop = (el) => { const host = $('dialog[open]') || document.body; if (el.parentElement !== host) host.append(el); };
 const ctxEl = $('#ctxMenu');
 let ctxOpen = false;
 function openMenu(items, x, y) {
+  onTop(ctxEl);
   ctxEl.replaceChildren();
   for (const it of items) {
     if (it === '-') { ctxEl.append(document.createElement('hr')); continue; }
@@ -1980,6 +1990,7 @@ function renderBrand() {
   cut.closest('.ctl-row').hidden = !(pair && assets.has(pair));
   cut.setAttribute('aria-checked', String(libItem(br.logo)?.role !== 'whole'));
   $('#brandNameRow').hidden = !!br.logo;
+  $('#brandLast').hidden = hasBrand(S) || !lastBrand;
   if (document.activeElement !== $('#brandName')) $('#brandName').value = br.name;
 
   const row = $('#brandColors');
@@ -2159,6 +2170,8 @@ function renderAll() {
   const has = S.boxes.length > 1;
   for (const b of $$('#shuffleBtn, #shuffleBtn2, #shuffleBtn3')) b.disabled = !has;
   if (document.activeElement !== $('#projName')) $('#projName').value = S.name || '';
+  $('#boardsName').textContent = boardTitle(S);
+  $('#clearBtn').disabled = isBlank(S);
   renderLibrary();
   renderLayouts();
   renderBoardPanel();
@@ -2168,6 +2181,290 @@ function renderAll() {
   renderMotion();
   renderBrand();
   if (selected) renderBox();
+}
+
+/* ================= my boards ================= */
+const boardsDl = $('#boardsDialog');
+let switching = false; // on the way from one board to another
+let adding = 0; // files still being read: they belong to the board they were dropped on
+let lastBrand = null; // { brand, files } from the board edited last, for a board that has none
+let newestBoard = null;
+const held = (fn) => async (...args) => {
+  while (switching) await sleep(40);
+  adding++;
+  try { return await fn(...args); } finally { adding--; }
+};
+addFiles = held(addFiles); addSample = held(addSample); addAllSamples = held(addAllSamples); addLogo = held(addLogo); setCut = held(setCut);
+
+const brandOf = (s) => {
+  const ids = new Set([s.brand.logo, s.brand.icon].filter(Boolean));
+  return { brand: { ...s.brand, colors: [...s.brand.colors] }, files: s.library.filter((m) => ids.has(m.id) || ids.has(m.pair)) };
+};
+function findLastBrand() {
+  const b = listBoards().find((x) => x.id !== boardId && hasBrand(x.s));
+  lastBrand = b ? brandOf(b.s) : null;
+}
+
+// Brings a board's files back from this browser. Only a file the browser no longer has is dropped.
+// One that fails to open is tried again, then kept.
+async function bringFile(m, missing) {
+  if (assets.has(m.id)) return;
+  const b = await getBlob(m.id);
+  if (b) { const a = await loadAsset(m.id, b, m.kind); if (m.role) a.role = m.role; } else missing.add(m.id);
+}
+async function bringFiles(s) {
+  const missing = new Set(), retry = [];
+  await Promise.all(s.library.map((m) => bringFile(m, missing).catch(() => retry.push(m))));
+  let failed = 0;
+  for (const m of retry) { try { await bringFile(m, missing); } catch (e) { failed++; } }
+  if (missing.size) s = sanitize({ ...s, library: s.library.filter((m) => !missing.has(m.id)) });
+  // logo files that were swapped out or removed in an earlier visit
+  const inUse = usedFiles(s);
+  s.library = s.library.filter((m) => !m.role || inUse.has(m.id) || inUse.has(m.pair));
+  return { s, missing: missing.size, failed };
+}
+function tellFiles({ missing, failed }) {
+  if (failed) toast(`${failed} ${failed > 1 ? 'files' : 'file'} couldn’t open just now. Reload to try again.`);
+  else if (missing) toast(`This browser cleared ${missing} saved ${missing > 1 ? 'files' : 'file'}. Add ${missing > 1 ? 'them' : 'it'} again.`);
+}
+// Puts a board on the screen. Its undo history starts here.
+function wear(id, s, at) {
+  S = s;
+  boardId = id;
+  editedAt = at;
+  setCurrent(id);
+  past.length = 0;
+  future.length = 0;
+  focusLayer = null;
+  if (!placementValid()) relayout();
+  lastSnap = JSON.stringify(S);
+  dirty = true;
+  persist.flush();
+  updateHistoryButtons();
+  findLastBrand();
+  board.sync(S, 'snap');
+  lastAspect = S.aspect;
+  fitBoard();
+  board.drawBg();
+  renderAll();
+  board.playIntro();
+  updatePalette();
+}
+
+// Saves this board, then shows the one `make` gives. True when it worked.
+async function goTo(make) {
+  if (switching) return false;
+  if (adding || busy) { toast(busy ? 'Your download is still being made. Try again in a moment.' : 'Your files are still being added. Try again in a moment.'); return false; }
+  switching = true;
+  try {
+    if (board.adjust) board.endAdjust();
+    select(null);
+    saveNow();
+    if (dirty) { toast('This board couldn’t be saved, so it stays open. Browser storage is full.'); return false; }
+    const next = make();
+    if (!next) { toast('That board couldn’t be opened'); return false; }
+    const from = boardId, blank = isBlank(S);
+    if (!blank) keepThumb(); // drawn now, stored in its own time
+    const r = await bringFiles({ ...next.s, library: joinLibrary(next.s, pictures()) });
+    saveNow();
+    wear(next.id, r.s, next.at);
+    if (blank && from !== next.id) dropBoard(from); // an untouched board leaves nothing behind
+    tellFiles(r);
+    return true;
+  } catch (e) {
+    toast('That board couldn’t be opened');
+    return false;
+  } finally { switching = false; }
+}
+const freshBoard = () => ({ id: uid(), at: Date.now(), s: defaultState() });
+async function openBoard(id) {
+  if (id === boardId || await goTo(() => readBoard(id))) boardsDl.close();
+}
+async function newBoard() {
+  if (isBlank(S)) { boardsDl.close(); toast('This board is empty and ready to use'); return; }
+  if (!await goTo(freshBoard)) return;
+  boardsDl.close();
+  toast('New board. Your last one is in My boards');
+}
+function duplicateBoard(id) {
+  if (id === boardId) saveNow();
+  const all = listBoards(), from = all.find((b) => b.id === id);
+  if (!from) return;
+  const s = copyOf(from.s, freeName(`${boardTitle(from.s).slice(0, 24)} copy`, all.map((b) => ({ id: b.id, name: b.s.name }))));
+  const made = uid();
+  if (!writeBoard(made, s)) { toast('Not copied: browser storage is full'); return; }
+  getBlob(thumbKey(id)).then((b) => b && putBlob(thumbKey(made), b)).catch(() => {});
+  newestBoard = made;
+  renderBoards();
+  toast(`“${s.name}” made`, { label: 'Open it', run: () => openBoard(made) });
+}
+async function deleteBoard(id) {
+  const was = id === boardId;
+  if (was) saveNow();
+  const gone = readBoard(id);
+  if (!gone) return;
+  if (was) {
+    const other = listBoards().find((b) => b.id !== id);
+    if (!await goTo(() => other || freshBoard())) return;
+  }
+  dropBoard(id);
+  findLastBrand();
+  renderBrand();
+  renderBoards();
+  $('#boardNew').focus();
+  toast(`“${boardTitle(gone.s)}” deleted`, { label: 'Undo', run: async () => {
+    if (!writeBoard(id, gone.s, gone.at)) { toast('Browser storage is full'); return; }
+    if (was) await goTo(() => readBoard(id));
+    findLastBrand();
+    renderBrand();
+    if (boardsDl.open) renderBoards();
+  } });
+}
+function renameBoard(id, name) {
+  name = name.trim().slice(0, 40);
+  if (id === boardId) { S.name = name; commit(); renderAll(); } else {
+    const b = readBoard(id);
+    if (b && !writeBoard(id, { ...b.s, name }, b.at)) toast('Not renamed: browser storage is full');
+  }
+  renderBoards();
+}
+
+/* previews: drawn from the board itself when its files are open, or from a small picture kept when you left it */
+function drawThumb(s) {
+  const [W, H] = SIZES[s.aspect], k = 360 / Math.max(W, H);
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * k); c.height = Math.round(H * k);
+  drawBoard(c.getContext('2d'), s, assets, { scale: k, still: true });
+  return c;
+}
+async function keepThumb() {
+  const id = boardId;
+  try {
+    const blob = await new Promise((r) => drawThumb(S).toBlob(r, 'image/jpeg', 0.85));
+    if (blob) await putBlob(thumbKey(id), blob);
+  } catch (e) { /* the outline is shown instead */ }
+}
+async function boardPicture(b) {
+  if ([...usedFiles(b.s)].every((id) => assets.has(id))) return drawThumb(b.s);
+  const blob = await getBlob(thumbKey(b.id)).catch(() => null);
+  if (blob) {
+    const url = URL.createObjectURL(blob);
+    try { const img = await loadImg(url); img.alt = ''; return img; } finally { URL.revokeObjectURL(url); }
+  }
+  const el = document.createElement('div');
+  el.className = 'board-outline';
+  el.innerHTML = layoutPicture(b.s);
+  return el.firstElementChild;
+}
+function renderBoards() {
+  const all = listBoards();
+  $('#boardsGrid').replaceChildren(...all.map((b) => {
+    const s = b.id === boardId ? S : b.s;
+    const now = b.id === boardId, title = boardTitle(s);
+    const li = document.createElement('li');
+    li.className = 'board-card' + (b.id === newestBoard ? ' new' : '');
+    li.dataset.id = b.id;
+    li.innerHTML = `<button type="button" class="board-open"><span class="board-pic"></span><span class="board-name"></span><small></small></button><button type="button" class="icon-btn board-more" aria-haspopup="menu">${svg('ellipsis', 16)}</button>`;
+    const [open, more] = li.children;
+    open.setAttribute('aria-current', String(now));
+    open.setAttribute('aria-label', now ? `${title}, open now` : `Open ${title}`);
+    $('.board-name', open).textContent = title;
+    $('small', open).textContent = now ? 'Open now' : editedText(b.at);
+    boardPicture({ ...b, s }).then((pic) => $('.board-pic', open).replaceChildren(pic)).catch(() => {});
+    open.addEventListener('click', () => openBoard(b.id));
+    more.setAttribute('aria-label', `More for ${title}`);
+    const menu = (x, y) => openMenu([
+      { text: 'Rename', icon: 'pencil', run: () => nameField(li, b.id, s.name || (title === 'Untitled board' ? '' : title)) },
+      { text: 'Duplicate', icon: 'copy', run: () => duplicateBoard(b.id) },
+      ...(now && !isBlank(S) ? [{ text: 'Clear…', icon: 'eraser', run: () => { boardsDl.close(); openMenu(clearItems(), x, y); } }] : []),
+      '-',
+      { text: 'Delete', icon: 'trash', danger: true, run: () => deleteBoard(b.id) },
+    ], x, y);
+    more.addEventListener('click', () => { const r = more.getBoundingClientRect(); menu(r.left, r.bottom + 4); });
+    li.addEventListener('contextmenu', (e) => { e.preventDefault(); menu(e.clientX, e.clientY); });
+    return li;
+  }));
+  newestBoard = null;
+}
+function nameField(li, id, value) {
+  const f = document.createElement('form');
+  f.className = 'board-rename';
+  f.innerHTML = `<input class="input" type="text" maxlength="40" placeholder="Board name" aria-label="Board name" autocomplete="off"><button type="submit" class="btn btn-line">Rename</button>`;
+  const input = $('input', f);
+  let over = false;
+  const end = (keep) => {
+    if (over) return;
+    over = true;
+    if (keep) renameBoard(id, input.value); else f.remove();
+    $(`.board-card[data-id="${id}"] .board-more`)?.focus();
+  };
+  input.value = value;
+  f.addEventListener('submit', (e) => { e.preventDefault(); end(true); });
+  f.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
+  f.addEventListener('focusout', (e) => { if (!f.contains(e.relatedTarget)) end(input.value.trim() !== value.trim()); });
+  li.append(f);
+  input.focus();
+  input.select();
+}
+function openBoards() {
+  closeMenu();
+  saveNow();
+  select(null);
+  renderBoards();
+  boardsDl.showModal();
+  $('.board-open[aria-current="true"]')?.focus({ preventScroll: true });
+}
+
+/* clearing the board you are on */
+function clearBoxes() {
+  select(null);
+  S.boxes = []; S.order = []; S.pins = {}; S.placement = {};
+  relayout();
+  refresh('glide');
+  commit();
+  updatePalette();
+  toast('Boxes cleared. Your pictures are still in your library', { label: 'Undo', run: undo });
+}
+function clearAll() {
+  select(null);
+  const kept = hasBrand(S) ? brandOf(S) : null;
+  S = { ...defaultState(), name: S.name, aspect: S.aspect, library: pictures() };
+  if (kept) lastBrand = kept;
+  relayout();
+  refresh('glide');
+  commit();
+  updatePalette();
+  toast('Board cleared. Your pictures are still in your library', { label: 'Undo', run: undo });
+}
+const clearItems = () => [
+  { label: 'Clear this board' },
+  { text: 'Just the boxes', icon: 'layout', disabled: !S.boxes.length, run: clearBoxes },
+  { text: 'Everything: boxes, brand and background', icon: 'eraser', run: clearAll },
+];
+function openClearMenu() {
+  const r = $('#clearBtn').getBoundingClientRect();
+  openMenu(clearItems(), r.left, r.bottom + 4);
+}
+async function useLastBrand() {
+  if (!lastBrand) return;
+  const { brand, files } = lastBrand, missing = new Set();
+  try { for (const m of files) await bringFile(m, missing); } catch (e) { toast('Your logo couldn’t be opened just now'); return; }
+  const have = new Set(S.library.map((m) => m.id));
+  S.library.push(...files.filter((m) => !missing.has(m.id) && !have.has(m.id)).map((m) => ({ ...m })));
+  S.brand = { ...brand, colors: [...brand.colors], logo: missing.has(brand.logo) ? null : brand.logo, icon: missing.has(brand.icon) ? null : brand.icon };
+  brandChanged();
+  toast('Your last brand is here', { label: 'Undo', run: undo });
+}
+useLastBrand = held(useLastBrand);
+
+function bindBoards() {
+  $('#boardsBtn').addEventListener('click', openBoards);
+  $('#boardNew').addEventListener('click', newBoard);
+  $('#boardsClose').addEventListener('click', () => boardsDl.close());
+  boardsDl.addEventListener('click', (e) => { if (e.target === boardsDl) boardsDl.close(); });
+  $('#clearBtn').addEventListener('click', openClearMenu);
+  $('#brandLast').addEventListener('click', () => useLastBrand());
+  for (const d of $$('dialog')) d.addEventListener('close', () => { if (ctxEl.parentElement === d) closeMenu(); onTop(ctxEl); onTop($('#toast')); });
 }
 
 /* ================= theme ================= */
@@ -2184,6 +2481,7 @@ function applyTheme(t) {
 let toastTimer;
 function toast(msg, action) {
   const el = $('#toast');
+  onTop(el);
   el.replaceChildren();
   const span = document.createElement('span');
   span.textContent = msg;
@@ -2392,6 +2690,7 @@ function bind() {
   $('#mineForm').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMineForm(); } });
   $('#downloadBtn').addEventListener('click', openDownload);
   $('#projName').addEventListener('input', (e) => { S.name = e.target.value; commitSoon(); });
+  bindBoards();
 
   $$('.rail-btn').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
   $$('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
@@ -2539,10 +2838,11 @@ function bind() {
   document.addEventListener('keydown', (e) => {
     const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && boardsDl.open) return;
     if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); return; }
     if (mod && e.key.toLowerCase() === 'd' && !typing && selected) { e.preventDefault(); duplicateBox(selected); return; }
-    if (typing || dl.open || pick.open || mod || e.altKey) return;
+    if (typing || $('dialog[open]') || mod || e.altKey) return;
     if (e.key === 's' || e.key === 'S') { e.preventDefault(); shuffle(); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !e.target.closest('.box')) { e.preventDefault(); deleteBox(selected); }
     if (e.key === 'Escape') { if (ctxOpen) closeMenu(); else if (tipEl) closeTip(true); else if (board.adjust) board.endAdjust(); else select(null); }
@@ -2570,46 +2870,17 @@ async function init() {
   bind();
   placePanels();
 
-  // bring files back from this browser
-  // Only a file this browser no longer has is dropped. One that fails to open is tried again, then kept.
-  const missing = new Set();
-  const bring = async (m) => {
-    const b = await getBlob(m.id);
-    if (b) { const a = await loadAsset(m.id, b, m.kind); if (m.role) a.role = m.role; } else missing.add(m.id);
-  };
-  const retry = [];
-  await Promise.all(S.library.map((m) => bring(m).catch(() => retry.push(m))));
-  let failed = 0;
-  for (const m of retry) { try { await bring(m); } catch (e) { failed++; } }
-  if (missing.size) {
-    S.library = S.library.filter((m) => !missing.has(m.id));
-    S = sanitize(S);
-  }
-  // logo files that were swapped out or removed in an earlier visit
-  const inUse = new Set([S.brand.logo, S.brand.icon, ...S.boxes.flatMap((b) => b.media)]);
-  S.library = S.library.filter((m) => !m.role || inUse.has(m.id) || inUse.has(m.pair));
-  if (!placementValid()) relayout();
-  lastSnap = JSON.stringify(S);
-  saveState(S);
+  const r = await bringFiles(S);
   booted = true;
-  updateHistoryButtons();
-
-  board.sync(S, 'snap');
-  lastAspect = S.aspect;
-  fitBoard();
-  board.drawBg();
-  renderAll();
+  wear(boardId, r.s, editedAt);
   renderSamples();
-  board.playIntro();
-  updatePalette();
-  if (failed) toast(`${failed} ${failed > 1 ? 'files' : 'file'} couldn’t open just now. Reload to try again.`);
-  else if (missing.size) toast(`This browser cleared ${missing.size} saved ${missing.size > 1 ? 'files' : 'file'}. Add ${missing.size > 1 ? 'them' : 'it'} again.`);
+  tellFiles(r);
 
-  // tidy up files nothing points to any more
+  // tidy up files no board points to any more
   try {
-    const keep = new Set(S.library.map((m) => m.id));
-    const keys = await allBlobKeys();
-    for (const k of keys) if (!keep.has(k)) delBlob(k).catch(() => {});
+    const keep = filesInUse();
+    if (keep) S.library.forEach((m) => keep.add(m.id)); // even if this board could not be saved
+    if (keep) for (const k of await allBlobKeys()) if (!keep.has(k)) delBlob(k).catch(() => {});
   } catch (e) { /* ignore */ }
 }
 

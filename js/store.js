@@ -246,25 +246,17 @@ export function sanitize(s) {
   return out;
 }
 
-export function loadState() {
+// The one board saved before there was a list of boards, or null.
+export function takeOldBoard() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return sanitize(JSON.parse(raw));
     const old = localStorage.getItem(OLD_KEY);
     if (old) return sanitize(migrateV1(JSON.parse(old)));
-  } catch (e) { /* fall through */ }
-  return defaultState();
+  } catch (e) { /* unreadable */ }
+  return null;
 }
-
-export function saveState(s) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-    localStorage.removeItem(OLD_KEY);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
+export function oldBoardMoved() { try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (e) { /* ignore */ } }
 
 export function getPref(key, fallback) {
   try { const v = localStorage.getItem('bento:' + key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; }

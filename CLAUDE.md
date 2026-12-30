@@ -81,8 +81,14 @@ Designers, creators, makers and small businesses who want to show several pieces
 - Video (MP4), made frame by frame in the browser so the intro never stutters; browsers that cannot do that record it as it plays (WebM). No sound.
 - File names say what the file is: board name (or its first text), shape, kind and size, e.g. "My first product - 4x5 post - picture 2160x2700.png". Saving the same thing again adds " (1)", " (2)"…
 
+**Boards**
+- **My boards** lists every board with a small preview: open, new, rename, duplicate, delete (with Undo). The board you leave is saved, and everything on it can still be edited when you come back.
+- All boards share one picture library. A picture taken out of the library stays on the other boards that show it.
+- A new board starts without a brand; "Use my last brand" brings the logo and colours over.
+- **Clear this board:** just the boxes, or everything (boxes, brand and background). Undo brings it back. The pictures stay in the library.
+
 **Saving**
-- Work is saved in the browser, so a refresh never loses it.
+- Work is saved in the browser, so a refresh never loses it. Boards do not move between devices.
 
 ## What to leave out
 
@@ -96,6 +102,12 @@ Designers, creators, makers and small businesses who want to show several pieces
 On a phone: drop five pictures, shuffle twice, add a title, and download a sharp 4:5 picture you would post today.
 
 ## Decisions (settled with the owner)
+
+2026-12-30, tenth round (several boards):
+- **Each board has its own save slot.** A board from before the list becomes the first one in it.
+- **An untouched new board leaves nothing behind** when you go to another board.
+- **Undo works inside one board.** It starts again when another board is opened.
+- **Later, not now:** saving a board as a file, for a backup or to move it to another device.
 
 2026-12-30, ninth round (looks and saved layouts):
 - **Looks never change** pictures, logos, brand colour boxes, words, fonts, sizes or the layout. All their text reads at 4.5 to 1 or better.

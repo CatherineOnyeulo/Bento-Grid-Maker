@@ -231,7 +231,7 @@ export class Board {
     for (const [id, b] of this.boxes) {
       if (live.has(id)) continue;
       this.boxes.delete(id);
-      if (reduce) { b.el.remove(); continue; }
+      if (reduce || mode === 'snap') { b.el.remove(); continue; }
       b.el.style.pointerEvents = 'none';
       const anim = b.el.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.94' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
       anim.onfinish = () => b.el.remove();
